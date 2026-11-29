@@ -292,3 +292,9 @@ Si cierras la terminal que ejecuta el servidor local, `localhost` deja de respon
 Si vuelve a fallar la agenda, ejecuta `npm.cmd run check:google` en el equipo afectado o consulta Render → Logs. La línea `[Agenda]` distingue problemas de cliente, autorización, cuenta y límites sin mostrar secretos. En modo OAuth de prueba, un refresh token con permisos Calendar puede expirar a los siete días; verifica el estado del proyecto en Google Auth Platform → Público antes de atribuir el fallo al cierre del editor. No regeneres credenciales ni cambies de cuenta sin revisar el diagnóstico.
 
 Un error al consultar horarios ahora muestra un aviso de disponibilidad y permite reintentar la lectura. No se interpreta como una reserva enviada. Los errores de creación de reservas conservan sus advertencias de revisión para evitar duplicados.
+
+### Vista previa desde el portafolio
+
+La política `frame-ancestors` permite la página propia y el portafolio local en `http://localhost:3000` y `http://127.0.0.1:3000`. Ya no se envía `frame-ancestors 'none'`, que bloqueaba el iframe del portafolio. Las demás directivas CSP se conservan.
+
+Cuando el portafolio tenga un dominio público, añade su origen exacto en Render → Environment → `PORTFOLIO_ORIGINS` y vuelve a desplegar. Se admiten varios orígenes HTTP/HTTPS separados por comas, sin rutas, parámetros ni comodines. Esta variable no contiene secretos. Las reservas y Google Calendar no requieren cambios para esta corrección.

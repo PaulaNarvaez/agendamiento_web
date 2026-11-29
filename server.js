@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { frameAncestors } from './frame-policy.js';
 import { weeklyHours } from './weekly-hours.js';
 import { clientAddress } from './client-address.js';
 import { readFile } from 'node:fs/promises';
@@ -8,6 +9,7 @@ import { missingSettings, configurationReport, organizerConfigurationIssue, orga
 import { reserveWithMeet, createGoogleClient, googleDiagnostic, isGoogleRateLimit } from './calendar.js';
 import { localDate, slotsFor, validDate, validateBooking, zone } from './scheduling.js';
 
+const allowedFrameAncestors = frameAncestors(process.env.PORTFOLIO_ORIGINS);
 const trustedHops = Number(process.env.TRUST_PROXY_HOPS || 0);
 if (!Number.isInteger(trustedHops) || trustedHops < 0 || trustedHops > 5) throw new Error('TRUST_PROXY_HOPS debe ser un entero de 0 a 5.');
 const live = missingSettings().length === 0 && !organizerConfigurationIssue();
@@ -33,7 +35,7 @@ const assets = { '/': ['index.html','text/html'], '/styles.css': ['styles.css','
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors ${allowedFrameAncestors}; base-uri 'self'; form-action 'self'`);
   try {
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { status: 'ok' });
