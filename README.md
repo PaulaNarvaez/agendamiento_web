@@ -295,6 +295,6 @@ Un error al consultar horarios ahora muestra un aviso de disponibilidad y permit
 
 ### Vista previa desde el portafolio
 
-La política `frame-ancestors` permite la página propia y el portafolio local en `http://localhost:3000` y `http://127.0.0.1:3000`. Ya no se envía `frame-ancestors 'none'`, que bloqueaba el iframe del portafolio. Las demás directivas CSP se conservan.
+La política `frame-ancestors` permite la página propia, el portafolio local en `http://localhost:3000` y `http://127.0.0.1:3000`, y el portafolio publicado en `https://pau.narvaez.workers.dev`. El origen público se incluye explícitamente en el código para que el despliegue de Render lo permita sin configurar otra variable. Las demás directivas CSP se conservan.
 
-Cuando el portafolio tenga un dominio público, añade su origen exacto en Render → Environment → `PORTFOLIO_ORIGINS` y vuelve a desplegar. Se admiten varios orígenes HTTP/HTTPS separados por comas, sin rutas, parámetros ni comodines. Esta variable no contiene secretos. Las reservas y Google Calendar no requieren cambios para esta corrección.
+Si el portafolio añade otro dominio, agrega su origen exacto en Render → Environment → `PORTFOLIO_ORIGINS` y vuelve a desplegar. Se admiten varios orígenes HTTP/HTTPS separados por comas, sin rutas, parámetros ni comodines. Esta variable no contiene secretos. Las reservas y Google Calendar no requieren cambios para esta corrección.
