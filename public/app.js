@@ -194,3 +194,13 @@ document.addEventListener('keydown',event=>{
     menu.focus();
   }
 });
+
+// Confirm only the public preview. No appointment data leaves the page.
+if (window.parent !== window) {
+  window.addEventListener('message', ({ source, origin, data }) => {
+    if (source !== window.parent || !['https://portafolio.pjcn.workers.dev', 'https://pau.narvaez.workers.dev', 'http://localhost:3000', 'http://127.0.0.1:3000'].includes(origin)) return;
+    if (data?.type !== 'portfolio-preview:request' || data.version !== 1 ||
+        typeof data.requestId !== 'string' || !/^[a-f0-9]{32}$/.test(data.requestId)) return;
+    window.parent.postMessage({ type: 'portfolio-preview:ready', version: 1, requestId: data.requestId }, origin);
+  });
+}
