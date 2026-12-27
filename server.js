@@ -30,9 +30,9 @@ if (ADMIN_DB || ADMIN_DATABASE_URL) {
     throw new Error('Configura ADMIN_KEY y ADMIN_TOKEN con secretos hexadecimales independientes de 32 bytes.');
 }
 if (ADMIN_DATABASE_URL) {
-  const { openPostgres } = await import('./postgres.js');
+  const { openPostgres, databaseDiagnostic } = await import('./postgres.js');
   try { pg = await openPostgres(ADMIN_DATABASE_URL,Buffer.from(ADMIN_KEY,'hex'),ADMIN_TOKEN); }
-  catch { throw Error('No se pudo iniciar la base de la agenda.'); }
+  catch (error) { throw Error('No se pudo iniciar la base de la agenda. Diagnóstico: '+databaseDiagnostic(error)); }
 }
 if (ADMIN_DB) {
   const { DatabaseSync } = await import('node:sqlite');
