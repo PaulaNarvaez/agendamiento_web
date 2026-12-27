@@ -1,7 +1,54 @@
 const $ = id => document.getElementById(id);
 let readOnly, token, selected, version, today, dirty=false, timer, currentDate;
 const stamp = start => new Date(start).toLocaleString('es-CL',{timeZone:'America/Santiago',dateStyle:'medium',timeStyle:'short'});
-const message = text => $('status').textContent = text;
+let noticeTimer;
+function message(text) {
+  clearTimeout(noticeTimer);
+  $('status').textContent=text;
+  $('status').hidden=!text;
+  if(text && text!=='Procesando…') noticeTimer=setTimeout(()=>message(''),2400);
+}
+function popup(text,confirming=false) {
+  message('');
+  const dialog=$('notice');
+  $('noticeText').textContent=text;
+  $('accept').textContent=confirming?'Descartar':'Entendido';
+  $('cancel').hidden=!confirming;
+  dialog.returnValue='';
+  dialog.showModal();
+  return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='ok'),{once:true}));
+}
+function tab(hours) {
+  $('schedule').hidden=hours;
+  $('record').hidden=hours;
+  $('availability').hidden=!hours;
+  $('appointments').setAttribute('aria-pressed',!hours);
+  $('manage').setAttribute('aria-pressed',hours);
+}
+$('appointments').onclick=()=>tab(false);
+$('manage').onclick=()=>tab(true);
+$('reveal').onclick=()=>{
+  const show=$('token').type==='password';
+  $('token').type=show?'text':'password';
+  $('reveal').setAttribute('aria-pressed',show);
+  $('reveal').setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña');
+};
+function week(date) {
+  const start=new Date(date+'T12:00:00Z');
+  $('dayTitle').textContent=start.toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
+  start.setUTCDate(start.getUTCDate()-(start.getUTCDay()+6)%7);
+  $('week').replaceChildren();
+  for(const label of ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']) {
+    const value=start.toISOString().slice(0,10);
+    const button=node('button',label);
+    button.append(node('strong',start.getUTCDate()));
+    button.setAttribute('aria-pressed',date===value);
+    if(value===today) button.setAttribute('aria-current','date');
+    button.onclick=run(()=>day(value));
+    $('week').append(button);
+    start.setUTCDate(start.getUTCDate()+1);
+  }
+}
 function lock() {
   if(token) api('logout').catch(()=>{});
   token = '';
@@ -16,9 +63,9 @@ function resetTimer() {
 for (const event of ['keydown','pointerdown']) document.addEventListener(event,resetTimer);
 window.addEventListener('pageshow',e=>{if(e.persisted) lock()});
 window.addEventListener('beforeunload',e=>{if(token && dirty) e.preventDefault()});
-$('exit').onclick = () => {if(discard()) lock()};
+$('exit').onclick = async () => {if(await discard()) lock()};
 $('chart').oninput = () => dirty=true;
-function discard(){return !dirty || confirm('¿Descartar los cambios sin guardar?')}
+function discard(){return !dirty || popup('¿Descartar los cambios sin guardar?',true)}
 async function api(action,fields={}) {
   const response=await fetch('/api/admin',{method:'POST',keepalive:action==='logout',headers:{...(token?{Authorization:'Bearer '+token}:{}),'X-Admin-User':$(action==='reset'?'account':'user').value.trim().toLowerCase(),'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
   const result=await response.json();
@@ -29,10 +76,10 @@ function run(task) {
   return async event => {
     event.preventDefault();
     $('recovery').inert=$('desk').inert=$('login').inert=true;
-    message('Procesando…');
+    const pending=setTimeout(()=>{ if(!$('notice').open) message('Procesando…'); },400);
     try { await task(); if($('status').textContent==='Procesando…') message(''); }
-    catch(error){ message(error.message || 'No se pudo conectar.'); }
-    finally { $('recovery').inert=$('desk').inert=$('login').inert=false; }
+    catch(error){ clearTimeout(pending); await popup(error.message || 'No se pudo conectar.'); }
+    finally { clearTimeout(pending); $('recovery').inert=$('desk').inert=$('login').inert=false; }
   };
 }
 function node(tag,text) {
@@ -45,6 +92,8 @@ $('login').onsubmit=run(async()=>{
   const config=await api('login',{password});
   token=config.session || password;
   $('token').value='';
+  $('access').hidden=$('home').hidden=true;
+  $('tabs').hidden=false;
   $('login').hidden=true;
   $('desk').hidden=$('exit').hidden=false;
   resetTimer();
@@ -58,26 +107,32 @@ $('login').onsubmit=run(async()=>{
   await day(today);
 });
 async function day(date) {
-  if(!date || !discard()){ $('date').value=currentDate; return; }
+  if(!date || !(await discard())){ $('date').value=currentDate; return; }
   currentDate=$('date').value=date;
+  week(date);
+  $('count').textContent='…';
   dirty=false;
   $('chart').hidden=true;
   $('empty').hidden=false;
+  $('record').hidden=!$('availability').hidden;
   $('events').replaceChildren();
   $('hours').replaceChildren();
   $('add').hidden=true;
   const {events,hours,free}=await api('day',{date});
+  $('count').textContent=events.length;
   if(!events.length) $('events').textContent='Sin citas individuales de la web.';
   for(const person of events) {
     const button=node('button',stamp(person.start)+'\n'+person.name+' · '+person.email);
     if(readOnly) { $('events').append(node('p',button.textContent)); continue; }
+    const hour=new Date(person.start).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'});
+    button.replaceChildren(node('time',hour),node('strong',person.name),node('span',person.email));
     button.onclick=run(async()=>{
-      if(!discard()) return;
+      if(!(await discard())) return;
       const chart=await api('chart',{id:person.id,email:person.email});
       selected=person;
       for(const item of $('events').children) item.setAttribute('aria-pressed',item===button);
       render(chart);
-      $('chart').parentElement.scrollIntoView({block:'nearest'});
+      if(matchMedia('(max-width:800px)').matches) $('record').scrollIntoView({block:'start'});
     });
     $('events').append(button);
   }
@@ -140,7 +195,8 @@ function showLogin() {
 }
 $('forgot').onclick=run(async()=>{
   const result=await api('recoveryStatus');
-  if(!result.enabled) return message('La recuperación de contraseña estará disponible cuando se conecte Neon. Contacta a la creadora de la agenda.');
+  if(!result.enabled) return popup('La recuperación de contraseña estará disponible cuando se conecte Neon. Contacta a la creadora de la agenda.');
+  if($('token').type==='text') $('reveal').click();
   $('token').value='';
   $('account').value=$('user').value;
   $('login').hidden=true;
@@ -149,10 +205,10 @@ $('forgot').onclick=run(async()=>{
 $('back').onclick=showLogin;
 $('recovery').onsubmit=run(async()=>{
   const password=$('password').value;
-  if(password.trim().length<8) return message('Usa al menos 8 caracteres sin contar espacios al inicio o al final.');
-  if(password!==$('confirm').value) return message('Las contraseñas no coinciden.');
+  if(password.trim().length<8) return popup('Usa al menos 8 caracteres sin contar espacios al inicio o al final.');
+  if(password!==$('confirm').value) return popup('Las contraseñas no coinciden.');
   await api('reset',{code:$('code').value.trim().toUpperCase(),password});
   $('user').value=$('account').value;
   showLogin();
-  message('Contraseña actualizada. Ingresa con tu nueva contraseña.');
+  await popup('Contraseña actualizada. Ingresa con tu nueva contraseña.');
 });

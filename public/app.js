@@ -180,3 +180,17 @@ for (const stage of stages) {
   motionUpdates.push(updateMotionPreference);
   updateMotionPreference();
 }
+
+const menu = $('menu');
+function toggleMenu(open) {
+  menu.setAttribute('aria-expanded',String(open));
+  $('navigation').classList.toggle('open',open);
+}
+menu.addEventListener('click',()=>toggleMenu(menu.getAttribute('aria-expanded')!=='true'));
+document.addEventListener('click',event=>{if(!menu.contains(event.target)) toggleMenu(false)});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && menu.getAttribute('aria-expanded')==='true') {
+    toggleMenu(false);
+    menu.focus();
+  }
+});
