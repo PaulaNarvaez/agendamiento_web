@@ -245,3 +245,25 @@ input:focus,textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 
   .hour-actions{gap:5px}
   #hours .hour-actions button{font-size:13px;padding:10px 9px;gap:4px}
 }
+
+/* Espera durante las operaciones del panel */
+#loading{
+  position:fixed;inset:0;z-index:20;display:grid;place-items:center;
+  background:#3d203528;backdrop-filter:blur(4px);
+}
+.load-card{
+  display:grid;justify-items:center;gap:12px;width:min(224px,calc(100vw - 32px));
+  padding:22px 12px;border:1px solid white;border-radius:24px;
+  background:radial-gradient(ellipse at top,#fff5f9,#fffdfc 74%);
+  box-shadow:0 16px 55px #59254333;
+  color:var(--rose);font-size:14px;font-weight:600;text-align:center;
+}
+#loading .load-ring{width:58px;height:58px;stroke:none;fill:inherit}
+.load-ring g,.load-ring path{transform-origin:32px 32px}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes orbitDots{to{transform:rotate(360deg)}}
+  @keyframes pulseStar{to{transform:scale(.63);opacity:.55}}
+  #loading .load-card{animation:bloom .18s ease-out}
+  .load-ring g{animation:orbitDots 1.25s linear infinite}
+  .load-ring path{animation:pulseStar .75s ease-in-out infinite alternate}
+}

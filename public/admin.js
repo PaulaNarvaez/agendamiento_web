@@ -59,9 +59,10 @@ function message(text) {
   clearTimeout(noticeTimer);
   $('status').textContent=text;
   $('status').hidden=!text;
-  if(text && text!=='Procesando…') noticeTimer=setTimeout(()=>message(''),2400);
+  if(text) noticeTimer=setTimeout(()=>message(''),2400);
 }
 function popup(text,confirmLabel) {
+  stopLoading();
   message('');
   const dialog=$('notice');
   $('noticeText').textContent=text;
@@ -119,7 +120,23 @@ window.addEventListener('beforeunload',e=>{if(token && dirty) e.preventDefault()
 $('exit').onclick = async () => {if(await discard()) lock()};
 $('chart').oninput = () => dirty=true;
 function discard(){return !dirty || popup('¿Descartar los cambios sin guardar?','Descartar')}
+const loadingLabels={
+  login:'Iniciando sesión', day:'Cargando agenda', chart:'Abriendo ficha',
+  save:'Guardando ficha', hour:'Actualizando horario', deleteHour:'Eliminando hora',
+  recoveryStatus:'Preparando recuperación', reset:'Actualizando contraseña'
+};
+let loadingDelay;
+function stopLoading() {
+  clearTimeout(loadingDelay);
+  loadingDelay=undefined;
+  $('loading').hidden=true;
+}
 async function api(action,fields={}) {
+  if(loadingLabels[action]) {
+    $('load-label').textContent=loadingLabels[action];
+    // Las solicitudes encadenadas comparten el mismo indicador.
+    loadingDelay ??= setTimeout(()=>{ $('loading').hidden=false; },250);
+  }
   const response=await fetch('/api/admin',{method:'POST',keepalive:action==='logout',headers:{...(token?{Authorization:'Bearer '+token}:{}),'X-Admin-User':$(action==='reset'?'account':'user').value.trim().toLowerCase(),'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
   const result=await response.json();
   if(!response.ok) throw new Error(result.error);
@@ -129,10 +146,13 @@ function run(task) {
   return async event => {
     event.preventDefault();
     $('recovery').inert=$('desk').inert=$('login').inert=true;
-    const pending=setTimeout(()=>{ if(!$('notice').open) message('Procesando…'); },400);
-    try { await task(); if($('status').textContent==='Procesando…') message(''); }
-    catch(error){ clearTimeout(pending); await popup(error.message || 'No se pudo conectar.'); }
-    finally { clearTimeout(pending); $('recovery').inert=$('desk').inert=$('login').inert=false; }
+    message('');
+    try { await task(); }
+    catch(error){ await popup(error.message || 'No se pudo conectar.'); }
+    finally {
+      stopLoading();
+      $('recovery').inert=$('desk').inert=$('login').inert=false;
+    }
   };
 }
 function node(tag,text) {
