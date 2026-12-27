@@ -7,7 +7,18 @@
 <form id="login"><small>ACCESO PRIVADO</small><h1>Agenda de Camila</h1>
 <label>Usuario<input id="user" autocomplete="username" autocapitalize="none" required></label>
 <label>Contraseña<input type="password" autocomplete="current-password" id="token" required></label>
-<button class="primary">Ingresar</button></form>
+<button class="primary">Ingresar</button>
+<button type="button" id="forgot">Olvidé mi contraseña</button></form>
+<form id="recovery" hidden>
+<small>ACCESO PRIVADO</small><h1>Restablecer contraseña</h1>
+<p>Pídele a la creadora de la agenda tu código de un solo uso. Vence en 10 minutos.</p>
+<label>Usuario<input id="account" autocomplete="username" autocapitalize="none" required></label>
+<label>Código temporal<input id="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="12" pattern="[a-fA-F0-9]{12}" required></label>
+<label>Nueva contraseña (mínimo 15 caracteres)<input id="password" autocomplete="new-password" type="password" minlength="15" maxlength="128" required></label>
+<label>Repite la contraseña<input id="confirm" autocomplete="new-password" type="password" required></label>
+<button class="primary">Guardar contraseña</button>
+<button type="button" id="back">Volver</button>
+</form>
 <p id="status" role="status"></p>
 <div id="desk" hidden>
 <section><small>AGENDA · HORA DE CHILE</small>

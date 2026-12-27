@@ -313,3 +313,17 @@ El plan gratuito de render.yaml usa almacenamiento efímero. Para producción us
 Elige una fecha en hora de Chile y abre una reserva individual de la web. Verifica el correo antes de escribir. Un mismo correo comparte ficha, incluso si lo usan varias personas. Un cambio de correo abre una ficha distinta. El historial reúne las sesiones guardadas y conserva la fecha registrada al guardar. Las notas no se envían a Google. El número sugerido continúa desde el mayor registrado y se puede editar para cargar sesiones antiguas.
 
 Los cambios de disponibilidad se aplican a la fecha seleccionada en la web y no modifican eventos de Google ni la pauta semanal. Bloquear retira un inicio de la oferta pública. Para mover un horario, bloquea el original y habilita el nuevo. Las horas adicionales también se pueden ofrecer en días sin atención habitual.
+
+### Recuperación de la cuenta en Neon
+
+Con PostgreSQL, la primera conexión crea la cuenta `camila` usando el valor inicial de `ADMIN_TOKEN`. Los inicios de sesión posteriores usan el hash scrypt y la sal de Neon. Mantén la configuración inicial de Render. No vuelvas a configurar el servicio sin la base tras activar Neon, pues el modo anterior de consulta usa el token inicial. La clave de cifrado de las fichas es independiente.
+
+Cuando Camila te pida recuperar el acceso, verifica su identidad por un canal conocido. En SQL Editor de Neon, selecciona la base y la rama de producción de la agenda y ejecuta con la cuenta propietaria de la función
+
+```sql
+SELECT public.codigo_agenda('camila');
+```
+
+Entrega únicamente el resultado a Camila por un canal privado. Caduca en diez minutos, admite cinco intentos y se invalida al emitir otro. La consulta se ejecuta con privilegios del invocador. Restringe los permisos de la base y el acceso al proyecto a personas autorizadas. No hay una ruta web para emitir códigos.
+
+En /admin, Camila elige «Olvidé mi contraseña», introduce su usuario, el código y dos veces su nueva contraseña de al menos 15 caracteres. Al guardarla se cierran las sesiones existentes. Los cambios de contraseña no modifican la clave de las fichas.

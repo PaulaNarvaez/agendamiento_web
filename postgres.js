@@ -1,7 +1,8 @@
+import { accounts } from './accounts.js';
 import { Pool } from 'pg';
 import { createHmac } from 'node:crypto';
 
-export async function openPostgres(url,key) {
+export async function openPostgres(url,key,initialPassword) {
   const uri = new URL(url);
   if (!uri.hostname.endsWith('.neon.tech') || !['postgresql:', 'postgres:'].includes(uri.protocol)) throw Error('Se requiere una URL de Neon.');
   uri.search = '';
@@ -16,7 +17,7 @@ export async function openPostgres(url,key) {
   await pool.query("INSERT INTO camila_metadata VALUES ('key',$1) ON CONFLICT DO NOTHING",[check]);
   const result=await pool.query("SELECT value FROM camila_metadata WHERE name='key'");
   if (!check.equals(result.rows[0].value)) throw Error('La clave de fichas no corresponde.');
-  return chartStore(pool);
+  return {...chartStore(pool),accounts:await accounts(pool,initialPassword)};
 }
 
 export function chartStore(pool) {

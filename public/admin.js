@@ -3,6 +3,7 @@ let readOnly, token, selected, version, today, dirty=false, timer, currentDate;
 const stamp = start => new Date(start).toLocaleString('es-CL',{timeZone:'America/Santiago',dateStyle:'medium',timeStyle:'short'});
 const message = text => $('status').textContent = text;
 function lock() {
+  if(token) api('logout').catch(()=>{});
   token = '';
   $('chart').reset();
   $('desk').remove();
@@ -19,7 +20,7 @@ $('exit').onclick = () => {if(discard()) lock()};
 $('chart').oninput = () => dirty=true;
 function discard(){return !dirty || confirm('¿Descartar los cambios sin guardar?')}
 async function api(action,fields={}) {
-  const response=await fetch('/api/admin',{method:'POST',headers:{Authorization:'Bearer '+token,'X-Admin-User':$('user').value.trim().toLowerCase(),'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
+  const response=await fetch('/api/admin',{method:'POST',keepalive:action==='logout',headers:{...(token?{Authorization:'Bearer '+token}:{}),'X-Admin-User':$(action==='reset'?'account':'user').value.trim().toLowerCase(),'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
   const result=await response.json();
   if(!response.ok) throw new Error(result.error);
   return result;
@@ -27,11 +28,11 @@ async function api(action,fields={}) {
 function run(task) {
   return async event => {
     event.preventDefault();
-    $('desk').inert=$('login').inert=true;
+    $('recovery').inert=$('desk').inert=$('login').inert=true;
     message('Procesando…');
     try { await task(); if($('status').textContent==='Procesando…') message(''); }
     catch(error){ message(error.message || 'No se pudo conectar.'); }
-    finally { $('desk').inert=$('login').inert=false; }
+    finally { $('recovery').inert=$('desk').inert=$('login').inert=false; }
   };
 }
 function node(tag,text) {
@@ -40,8 +41,9 @@ function node(tag,text) {
   return element;
 }
 $('login').onsubmit=run(async()=>{
-  token=$('token').value.trim();
-  const config=await api('login');
+  const password=$('token').value;
+  const config=await api('login',{password});
+  token=config.session || password;
   $('token').value='';
   $('login').hidden=true;
   $('desk').hidden=$('exit').hidden=false;
@@ -127,4 +129,30 @@ $('chart').onsubmit=run(async()=>{
   render(await api('save',{version,id:selected.id,email:selected.email,number:Number($('number').value),
     reason:$('reason').value,summary:$('summary').value,note:$('note').value}));
   message('Ficha guardada.');
+});
+
+function showLogin() {
+  $('recovery').reset();
+  $('recovery').hidden=true;
+  $('login').hidden=false;
+  message('');
+  $('token').focus();
+}
+$('forgot').onclick=run(async()=>{
+  const result=await api('recoveryStatus');
+  if(!result.enabled) return message('La recuperación de contraseña estará disponible cuando se conecte Neon. Contacta a la creadora de la agenda.');
+  $('token').value='';
+  $('account').value=$('user').value;
+  $('login').hidden=true;
+  $('recovery').hidden=false;
+});
+$('back').onclick=showLogin;
+$('recovery').onsubmit=run(async()=>{
+  const password=$('password').value;
+  if(password.trim().length<15) return message('Usa al menos 15 caracteres sin contar espacios al inicio o al final.');
+  if(password!==$('confirm').value) return message('Las contraseñas no coinciden.');
+  await api('reset',{code:$('code').value.trim().toUpperCase(),password});
+  $('user').value=$('account').value;
+  showLogin();
+  message('Contraseña actualizada. Ingresa con tu nueva contraseña.');
 });

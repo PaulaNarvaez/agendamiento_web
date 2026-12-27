@@ -31,7 +31,7 @@ if (ADMIN_DB || ADMIN_DATABASE_URL) {
 }
 if (ADMIN_DATABASE_URL) {
   const { openPostgres } = await import('./postgres.js');
-  try { pg = await openPostgres(ADMIN_DATABASE_URL,Buffer.from(ADMIN_KEY,'hex')); }
+  try { pg = await openPostgres(ADMIN_DATABASE_URL,Buffer.from(ADMIN_KEY,'hex'),ADMIN_TOKEN); }
   catch { throw Error('No se pudo iniciar la base de la agenda.'); }
 }
 if (ADMIN_DB) {
@@ -62,7 +62,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/admin') res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     if (url.pathname === '/api/admin') {
-      try { return await admin.handle(req,res); }
+      try { return await admin.handle(req,res,clientAddress(req,trustedHops)); }
       catch { return json(res,503,{error:'No se pudo completar la operación. Revisa la conexión y la configuración.'}); }
     }
     if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { status: 'ok' });
@@ -143,13 +143,18 @@ server.listen(Number(process.env.PORT || 3000), '0.0.0.0', () => {
 // Verifica el ingreso en el propio servidor sin registrar credenciales ni citas.
 if (ADMIN_TOKEN && live) server.once('listening', async () => {
   try {
-    const url = 'http://127.0.0.1:' + server.address().port + '/api/admin';
-    const login = await fetch(url, {method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
-      headers:{'content-type':'application/json','x-admin-user':'camila',authorization:'Bearer '+ADMIN_TOKEN},
-      body:JSON.stringify({action:'login'})});
-    if (!login.ok) throw Error();
-    const {today,readOnly} = await login.json();
-    console.log('Panel profesional activo en modo ' + (readOnly ? 'consulta' : 'edición'));
+    const today=localDate();
+    if (pg) {
+      console.log('Panel profesional conectado a PostgreSQL');
+    } else {
+      const url = 'http://127.0.0.1:' + server.address().port + '/api/admin';
+      const login = await fetch(url, {method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
+        headers:{'content-type':'application/json','x-admin-user':'camila',authorization:'Bearer '+ADMIN_TOKEN},
+        body:JSON.stringify({action:'login'})});
+      if (!login.ok) throw Error();
+      const {readOnly} = await login.json();
+      console.log('Panel profesional activo en modo ' + (readOnly ? 'consulta' : 'edición'));
+    }
     const {listSessions} = await import('./reservations.js');
     await listSessions(google,process.env.GOOGLE_CALENDAR_ID,today,new Date(Date.parse(today)+86400000).toISOString().slice(0,10));
     console.log('Panel profesional conectado a Calendar');

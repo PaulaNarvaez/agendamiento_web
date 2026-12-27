@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PGlite } from '@electric-sql/pglite';
+import { accounts } from '../accounts.js';
+
+test('códigos de la creadora, renovación, caducidad y revocación',async t=>{
+  const db=new PGlite();
+  t.after(()=>db.close());
+  const pool={query:(sql,args)=>args ? db.query(sql,args) : db.exec(sql)};
+  const user='camila', first='contraseña inicial ficticia', next='nueva contraseña ficticia';
+  const auth=await accounts(pool,first);
+  const generate=async()=> (await db.query("SELECT public.codigo_agenda('camila') AS code")).rows[0].code;
+  const session=await auth.login(user,first);
+  assert.ok(await auth.valid(user,session));
+  const old=await generate();
+  const code=await generate();
+  assert.equal(await auth.reset(user,old,next),false);
+  assert.equal(await auth.reset(user,code,'corta'),false);
+  assert.ok(await auth.reset(user,code,next));
+  assert.equal(await auth.reset(user,code,first),false);
+  assert.equal(await auth.valid(user,session),false);
+  const restarted=await accounts(pool,first);
+  assert.equal(await restarted.login(user,first),undefined);
+  const renewed=await restarted.login(user,next);
+  assert.ok(await restarted.valid(user,renewed));
+  restarted.logout(renewed);
+  assert.equal(await restarted.valid(user,renewed),false);
+  const expired=await generate();
+  await db.query("UPDATE camila_accounts SET expires_at=now()-interval '1 minute'");
+  assert.equal(await auth.reset(user,expired,next),false);
+  const blocked=await generate();
+  for(let i=0;i<5;i++) await auth.reset(user,blocked==="AAAAAAAAAAAA"?'BBBBBBBBBBBB':'AAAAAAAAAAAA',next);
+  assert.equal(await auth.reset(user,blocked,next),false);
+});

@@ -31,12 +31,11 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
     if (pg) return pg.dates(localDate());
     return db?.prepare('SELECT DISTINCT date FROM hours WHERE enabled=1 AND date>=? LIMIT 100').all(localDate()).map(r=>r.date) || [];
   }
-  async function handle(req,res) {
+  const limits=new Map();
+  let hashing=false;
+  async function handle(req,res,address) {
     const fail = (status,error) => json(res,status,{error});
     if (!/^[a-f0-9]{64}$/i.test(token || '') || !calendar) return fail(503,'Panel pendiente de configuración.');
-    const auth = Buffer.from(req.headers.authorization || '');
-    const expected = Buffer.from('Bearer '+token);
-    if (req.headers['x-admin-user'] !== 'camila' || auth.length !== expected.length || !timingSafeEqual(auth,expected)) return fail(401,'Usuario o contraseña incorrectos.');
     if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return fail(400,'Solicitud inválida.');
     req.setEncoding('utf8');
     let body = '';
@@ -48,7 +47,42 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
     const {action,date,hour,enabled,id} = input;
     const ok = data => json(res,200,data);
     const invalid = () => fail(400,'Revisa los datos ingresados.');
-    if (action === 'login') return ok({today:localDate(),duration,readOnly:!db && !pg});
+    const config={today:localDate(),duration,readOnly:!db && !pg};
+    const username=req.headers['x-admin-user'];
+    if (action==='recoveryStatus') return ok({enabled:Boolean(pg?.accounts)});
+    if (pg?.accounts) {
+      const account=pg.accounts;
+      if (action==='login' || action==='reset') {
+        const now=Date.now();
+        for(const [ip,entry] of limits) if(entry.until<=now) limits.delete(ip);
+        const entry=limits.get(address) || {count:0,until:now+600000};
+        if (hashing || entry.count>=10) return fail(429,'Espera unos minutos antes de volver a intentar.');
+        entry.count++;
+        limits.set(address,entry);
+        hashing=true;
+        try {
+          if(action==='reset') {
+            if(!await account.reset(username,input.code,input.password)) return fail(400,'Revisa el usuario y el código. Si venció, solicita otro.');
+            limits.delete(address);
+            return ok({changed:true});
+          }
+          const session=await account.login(username,input.password);
+          if(!session) return fail(401,'Usuario o contraseña incorrectos.');
+          limits.delete(address);
+          return ok({...config,session});
+        } finally { hashing=false; }
+      }
+      const session=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+      if(action==='logout') { account.logout(session); return ok({}); }
+      if(!await account.valid(username,session)) return fail(401,'La sesión expiró. Vuelve a ingresar.');
+    } else {
+      if(action==='reset') return fail(503,'La recuperación se habilitará al conectar Neon.');
+      const supplied=action==='login' && typeof input.password==='string' ? 'Bearer '+input.password : req.headers.authorization;
+      const auth=Buffer.from(supplied || '');
+      const expected=Buffer.from('Bearer '+token);
+      if(username!=='camila' || auth.length!==expected.length || !timingSafeEqual(auth,expected)) return fail(401,'Usuario o contraseña incorrectos.');
+      if(action==='login') return ok(config);
+    }
     if (!db && !pg && action !== 'day') return fail(403,'Agenda en modo consulta.');
     if (action === 'day' || action === 'hour') {
       if (typeof date !== 'string' || !validDate(date)) return invalid();
