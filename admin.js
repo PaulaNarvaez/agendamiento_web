@@ -1,0 +1,105 @@
+import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from 'node:crypto';
+import { listSessions, getSession } from './reservations.js';
+import { localDate, validDate, slotsFor, zone } from './scheduling.js';
+
+const clock = new Intl.DateTimeFormat('en-GB', {timeZone:zone,hour:'2-digit',minute:'2-digit'});
+function patient(event) {
+  const guests = event.attendees?.filter(a => !a.organizer && !a.resource);
+  if (guests?.length !== 1 || !guests[0].email) return null;
+  const email = guests[0].email.trim().toLowerCase();
+  return {email, name: guests[0].displayName || email, id:event.id, start:event.start.dateTime};
+}
+
+export function createAdmin({db,key,token,schedule,duration,google,calendar,available,enqueue,json}) {
+  db?.exec(`CREATE TABLE IF NOT EXISTS hours(date TEXT, hour TEXT, enabled INTEGER, PRIMARY KEY(date,hour));
+    CREATE TABLE IF NOT EXISTS charts(id BLOB PRIMARY KEY, data BLOB)`);
+  if (db) {
+    db.exec('CREATE TABLE IF NOT EXISTS metadata(name TEXT PRIMARY KEY, value BLOB)');
+    const check = createHmac('sha256',key).update('admin-key-check').digest();
+    db.prepare("INSERT OR IGNORE INTO metadata VALUES('key',?)").run(check);
+    if (!check.equals(db.prepare("SELECT value FROM metadata WHERE name='key'").get().value))
+      throw new Error('ADMIN_KEY no corresponde a esta base de datos.');
+  }
+  const changes = date => db?.prepare('SELECT hour,enabled FROM hours WHERE date=?').all(date) || [];
+  function plan(date) {
+    const regular = schedule[new Date(date).getUTCDay()] || [];
+    const hours = new Map(regular.map(hour => [hour,true]));
+    for (const row of changes(date)) hours.set(row.hour, Boolean(row.enabled));
+    return [...hours].sort().map(([hour,enabled]) => ({hour,enabled}));
+  }
+  function dates() {
+    return db?.prepare('SELECT DISTINCT date FROM hours WHERE enabled=1 AND date>=? LIMIT 100').all(localDate()).map(r=>r.date) || [];
+  }
+  async function handle(req,res) {
+    const fail = (status,error) => json(res,status,{error});
+    if (!db || !token || !calendar) return fail(503,'Panel pendiente de configuración.');
+    const auth = Buffer.from(req.headers.authorization || '');
+    const expected = Buffer.from('Bearer '+token);
+    if (req.headers['x-admin-user'] !== 'camila' || auth.length !== expected.length || !timingSafeEqual(auth,expected)) return fail(401,'Usuario o contraseña incorrectos.');
+    if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return fail(400,'Solicitud inválida.');
+    req.setEncoding('utf8');
+    let body = '';
+    for await (const chunk of req) {
+      body += chunk;
+      if (body.length > 50000) return fail(413,'Texto demasiado largo.');
+    }
+    const input = JSON.parse(body);
+    const {action,date,hour,enabled,id} = input;
+    const ok = data => json(res,200,data);
+    const invalid = () => fail(400,'Revisa los datos ingresados.');
+    if (action === 'login') return ok({today:localDate(),duration});
+    if (action === 'day' || action === 'hour') {
+      if (typeof date !== 'string' || !validDate(date)) return invalid();
+      if (action === 'day') {
+        const next = new Date(Date.parse(date)+86400000).toISOString().slice(0,10);
+        const events = await listSessions(google,calendar,date,next);
+        const free = await available(date);
+        return ok({events:events.map(patient).filter(Boolean), hours:plan(date), free:free.map(s=>s.hour)});
+      }
+      if (typeof enabled !== 'boolean' || typeof hour !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hour)
+          || date < localDate() || Date.parse(date)>Date.now()+89*86400000) return invalid();
+      return enqueue(async () => {
+        const minutes = h => Number(h.slice(0,2))*60 + Number(h.slice(3));
+        const slot = slotsFor(date,[hour],duration)[0];
+        if (!slot || clock.format(new Date(slot.start)) !== hour || minutes(hour)+duration>1440) return invalid();
+        if (enabled) {
+          if (plan(date).some(s=>s.enabled && s.hour!==hour && Math.abs(minutes(s.hour)-minutes(hour))<duration))
+            return fail(409,'Se superpone con otra hora habilitada.');
+          if (!(await available(date,[hour])).length) return fail(409,'Google Calendar indica que esa hora está ocupada.');
+        }
+        db.prepare('INSERT OR REPLACE INTO hours VALUES(?,?,?)').run(date,hour,Number(enabled));
+        return ok({});
+      });
+    }
+    if (!['chart','save'].includes(action) || typeof id !== 'string') return invalid();
+    const person = patient(await getSession(google,calendar,id));
+    if (!person || person.email !== input.email) return fail(409,'La reserva cambió. Recarga la agenda.');
+    const index = createHmac('sha256',key).update('patient:'+person.email).digest();
+    const row = db.prepare('SELECT data FROM charts WHERE id=?').get(index);
+    let chart = {version:0,reason:'',summary:'',sessions:[]};
+    if (row) {
+      const data = Buffer.from(row.data);
+      const decipher = createDecipheriv('aes-256-gcm',key,data.subarray(0,12));
+      decipher.setAAD(index);
+      decipher.setAuthTag(data.subarray(12,28));
+      chart = JSON.parse(Buffer.concat([decipher.update(data.subarray(28)),decipher.final()]).toString());
+    }
+    if (action === 'save') {
+      const {reason,summary,note,number,version} = input;
+      if (version !== chart.version) return fail(409,'La ficha cambió. Vuelve a abrirla antes de guardar.');
+      if (![reason,summary,note].every(v=>typeof v==='string' && v.length<=10000)
+          || !Number.isInteger(number) || number<1 || number>9999) return invalid();
+      const sessions = chart.sessions.filter(s=>s.id!==id);
+      if (sessions.some(s=>s.number===number)) return fail(409,'Ya hay otra sesión con ese número.');
+      sessions.push({id,start:person.start,number,note});
+      chart = {version:version+1,reason,summary,sessions:sessions.sort((a,b)=>a.number-b.number)};
+      const iv = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm',key,iv);
+      cipher.setAAD(index);
+      const payload = Buffer.concat([cipher.update(JSON.stringify(chart)),cipher.final()]);
+      db.prepare('INSERT OR REPLACE INTO charts VALUES(?,?)').run(index,Buffer.concat([iv,cipher.getAuthTag(),payload]));
+    }
+    return ok(chart);
+  }
+  return {plan,dates,handle};
+}

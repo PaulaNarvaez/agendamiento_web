@@ -1,0 +1,33 @@
+<!doctype html><html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agenda privada · Camila Leiva</title><link rel="stylesheet" href="/admin.css">
+<script defer src="/admin.js"></script></head><body>
+<header><img src="/brand-emblem.png" alt="" width="46"><strong>Camila Leiva</strong><button id="exit" hidden>Salir</button></header>
+<main>
+<form id="login"><small>ACCESO PRIVADO</small><h1>Agenda de Camila</h1>
+<label>Usuario<input id="user" autocomplete="username" autocapitalize="none" required></label>
+<label>Contraseña<input type="password" autocomplete="current-password" id="token" required></label>
+<button class="primary">Ingresar</button></form>
+<p id="status" role="status"></p>
+<div id="desk" hidden>
+<section><small>AGENDA · HORA DE CHILE</small>
+<div class="row"><button id="prev" aria-label="Día anterior">←</button><input aria-label="Fecha" type="date" id="date"><button id="next" aria-label="Día siguiente">→</button></div>
+<button id="today">Hoy</button>
+<h2>Citas</h2><div id="events"></div>
+<h2>Disponibilidad</h2><p id="duration"></p>
+<div id="hours"></div>
+<form class="row" id="add"><input aria-label="Hora adicional" type="time" id="time" required><button>Habilitar</button></form>
+</section>
+<section><small>FICHA PRIVADA</small>
+<p id="empty">Selecciona una cita para consultar el historial o registrar una sesión.</p>
+<form id="chart" hidden autocomplete="off">
+<h1 id="name"></h1><p id="contact"></p>
+<label>Motivo de consulta<textarea id="reason" maxlength="10000"></textarea></label>
+<label>Resumen del paciente<textarea id="summary" maxlength="10000"></textarea></label>
+<hr><h2 id="appointment"></h2>
+<label>Número de sesión<input type="number" id="number" min="1" max="9999" required></label>
+<label>Resumen de la cita<textarea rows="5" maxlength="10000" id="note"></textarea></label>
+<button class="primary">Guardar ficha y sesión</button>
+<h2>Historial de sesiones</h2><div id="history"></div>
+</form></section></div>
+</main></body></html>

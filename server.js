@@ -1,3 +1,4 @@
+import { createAdmin } from './admin.js';
 import http from 'node:http';
 import { frameAncestors } from './frame-policy.js';
 import { weeklyHours } from './weekly-hours.js';
@@ -16,10 +17,22 @@ const live = missingSettings().length === 0 && !organizerConfigurationIssue();
 const { duration, days: weekdays, schedule } = weeklyHours();
 if (live && (!Number.isFinite(Number(process.env.SESSION_PRICE_CLP)) || Number(process.env.SESSION_PRICE_CLP) < 0)) throw new Error('Precio no válido');
 const google = createGoogleClient({ clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, refreshToken: process.env.GOOGLE_REFRESH_TOKEN, accountEmail: organizerEmail });
-async function available(date) {
-  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
-  if (!weekdays.includes(day)) return [];
-  const hours = schedule[day];
+function enqueue(task) {
+  const action = bookingQueue.then(task);
+  bookingQueue = action.catch(() => {});
+  return action;
+}
+const {ADMIN_DB, ADMIN_KEY, ADMIN_TOKEN} = process.env;
+let db;
+if (ADMIN_DB) {
+  if (!/^[a-f0-9]{64}$/i.test(ADMIN_KEY || '') || !/^[a-f0-9]{64}$/i.test(ADMIN_TOKEN || '') || ADMIN_KEY === ADMIN_TOKEN)
+    throw new Error('Configura ADMIN_KEY y ADMIN_TOKEN con secretos hexadecimales independientes de 32 bytes.');
+  const { DatabaseSync } = await import('node:sqlite');
+  db = new DatabaseSync(ADMIN_DB);
+}
+const admin = createAdmin({db,key:Buffer.from(ADMIN_KEY || '', 'hex'),token:ADMIN_TOKEN,schedule,duration,google,
+  calendar:live && process.env.GOOGLE_CALENDAR_ID,available,enqueue,json});
+async function available(date, hours = admin.plan(date).filter(s=>s.enabled).map(s=>s.hour)) {
   const candidates = slotsFor(date, hours, duration);
   if (!live || !candidates.length) return candidates;
   const data = await google('freeBusy', { method: 'POST', body: JSON.stringify({ timeMin: candidates[0].start, timeMax: candidates.at(-1).end, timeZone: zone, items: [{ id: process.env.GOOGLE_CALENDAR_ID }] }) });
@@ -31,15 +44,20 @@ let bookingQueue = Promise.resolve();
 const rates = new Map();
 function json(res, status, body) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); }
 const root = fileURLToPath(new URL('./public/', import.meta.url));
-const assets = { '/': ['index.html','text/html'], '/styles.css': ['styles.css','text/css'], '/app.js': ['app.js','text/javascript'], '/sculpture.svg': ['sculpture.svg', 'image/svg+xml'], '/brand-emblem.png': ['brand-emblem.png', 'image/png'], '/brand-logo.svg': ['brand-logo.svg', 'image/svg+xml'] };
+const assets = { '/admin':['admin.html','text/html'], '/admin.js':['admin.js','text/javascript'], '/admin.css':['admin.css','text/css'], '/': ['index.html','text/html'], '/styles.css': ['styles.css','text/css'], '/app.js': ['app.js','text/javascript'], '/sculpture.svg': ['sculpture.svg', 'image/svg+xml'], '/brand-emblem.png': ['brand-emblem.png', 'image/png'], '/brand-logo.svg': ['brand-logo.svg', 'image/svg+xml'] };
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors ${allowedFrameAncestors}; base-uri 'self'; form-action 'self'`);
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/admin') res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    if (url.pathname === '/api/admin') {
+      try { return await admin.handle(req,res); }
+      catch { return json(res,503,{error:'No se pudo completar la operación. Revisa la conexión y la configuración.'}); }
+    }
     if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { status: 'ok' });
-    if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { bookingEnabled: live, duration: live ? duration : null, price: live ? Number(process.env.SESSION_PRICE_CLP) : null, modality: 'online', hasPortrait: Boolean(await findPortrait(root)), timeZone: zone, weekdays: live ? weekdays : [], today: localDate() });
+    if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { bookingEnabled: live, duration: live ? duration : null, price: live ? Number(process.env.SESSION_PRICE_CLP) : null, modality: 'online', hasPortrait: Boolean(await findPortrait(root)), timeZone: zone, extraDates: live ? admin.dates() : [], weekdays: live ? weekdays : [], today: localDate() });
     if (req.method === 'GET' && url.pathname === '/api/availability') {
       if (!live) return json(res, 503, { code: 'AGENDA_UNAVAILABLE', error: 'La agenda aún no está habilitada. No se pueden realizar reservas en este momento.' });
       const date = url.searchParams.get('date');
@@ -63,14 +81,13 @@ const server = http.createServer(async (req, res) => {
       let input;
       try { input = JSON.parse(body); } catch { return json(res, 400, { error: 'Solicitud no válida.' }); }
       if (!input || !validateBooking(input) || input.date < localDate() || Date.parse(input.date) > Date.now() + 90 * 86400000) return json(res, 400, { error: 'Revisa tu nombre, correo y el horario seleccionado.' });
-      const action = bookingQueue.then(async () => {
+      return await enqueue(async () => {
         const slot = (await available(input.date)).find(s => s.hour === input.hour);
         if (!slot) return json(res, 409, { error: 'Este horario ya no está disponible. Elige otro.' });
         const { onlineUrl } = await reserveWithMeet(google, process.env.GOOGLE_CALENDAR_ID, input, slot);
         return json(res, 201, { booked: true, start: slot.start, onlineUrl, message: 'Tu reserva está registrada. Google Calendar enviará una invitación con tu enlace exclusivo de Google Meet.' });
       });
-      bookingQueue = action.catch(() => {});
-      return await action;
+
     }
     if (req.method === 'GET' && ['/api/portrait', '/camila.jpg'].includes(url.pathname)) {
       const portrait = await findPortrait(root);

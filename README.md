@@ -298,3 +298,18 @@ Un error al consultar horarios ahora muestra un aviso de disponibilidad y permit
 La política `frame-ancestors` permite la página propia, el portafolio local en `http://localhost:3000` y `http://127.0.0.1:3000`, y el portafolio publicado en `https://pau.narvaez.workers.dev`. El origen público se incluye explícitamente en el código para que el despliegue de Render lo permita sin configurar otra variable. Las demás directivas CSP se conservan.
 
 Si el portafolio añade otro dominio, agrega su origen exacto en Render → Environment → `PORTFOLIO_ORIGINS` y vuelve a desplegar. Se admiten varios orígenes HTTP/HTTPS separados por comas, sin rutas, parámetros ni comodines. Esta variable no contiene secretos. Las reservas y Google Calendar no requieren cambios para esta corrección.
+## Panel privado de Camila
+
+Abre `/admin` en el mismo dominio de la agenda. Requiere Node 24, la conexión de Google existente y estas tres variables privadas en el servidor.
+
+- `ADMIN_DB` indica la ruta absoluta a un archivo SQLite en un directorio privado persistente, por ejemplo `/var/data/camila.sqlite`. Sin esta variable el panel está deshabilitado. Mantén una sola instancia de la aplicación.
+- `ADMIN_TOKEN` es la contraseña del usuario `camila`. Guárdala en un gestor de contraseñas. Puedes reemplazarla y reiniciar para revocar el acceso.
+- `ADMIN_KEY` cifra los registros. Consérvala por separado en un gestor de secretos. Si la pierdes no podrás recuperar las fichas. Cambiarla requiere migrar los datos.
+
+Ejecuta dos veces `openssl rand -hex 32` en un entorno privado para generar valores distintos para el token y la clave. Nunca los subas a Git. Usa HTTPS y evita registrar cuerpos o cabeceras de autorización en el proxy. El panel se bloquea tras 15 minutos de inactividad y descarta cambios pendientes.
+
+El plan gratuito de render.yaml usa almacenamiento efímero. Antes de activar el panel en producción, configura un servicio con disco persistente, monta el directorio, limita el acceso, programa respaldos consistentes de SQLite y prueba la restauración. Verifica los requisitos de privacidad y conservación de fichas clínicas antes de ingresar datos reales.
+
+Elige una fecha en hora de Chile y abre una reserva individual de la web. Verifica el correo antes de escribir. Un mismo correo comparte ficha, incluso si lo usan varias personas. Un cambio de correo abre una ficha distinta. El historial reúne las sesiones guardadas y conserva la fecha registrada al guardar. Las notas no se envían a Google. El número sugerido continúa desde el mayor registrado y se puede editar para cargar sesiones antiguas.
+
+Los cambios de disponibilidad se aplican a la fecha seleccionada en la web y no modifican eventos de Google ni la pauta semanal. Bloquear retira un inicio de la oferta pública. Para mover un horario, bloquea el original y habilita el nuevo. Las horas adicionales también se pueden ofrecer en días sin atención habitual.

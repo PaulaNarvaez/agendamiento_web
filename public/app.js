@@ -17,7 +17,7 @@ function renderCalendar() {
     const date = new Date(Date.UTC(displayed.getUTCFullYear(), displayed.getUTCMonth(), day, 12)).toISOString().slice(0,10);
     const button = document.createElement('button'); button.type = 'button'; button.textContent = day;
     const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
-    button.disabled = date < config.today || date > max.toISOString().slice(0,10) || (Array.isArray(config.weekdays) && !config.weekdays.includes(weekday));
+    button.disabled = date < config.today || date > max.toISOString().slice(0,10) || (Array.isArray(config.weekdays) && !config.weekdays.includes(weekday) && !config.extraDates?.includes(date));
     button.classList.toggle('selected', date === selectedDate); button.classList.toggle('today', date === config.today);
     button.setAttribute('aria-label', formatDate(date)); button.setAttribute('aria-pressed', String(date === selectedDate));
     button.addEventListener('click', () => selectDate(date)); $('calendar').append(button);
@@ -110,7 +110,7 @@ async function loadAgenda() {
     document.querySelector('.booking-tabs').hidden = false;
     showStep('date');
     const firstAvailable = new Date(`${config.today}T12:00:00Z`);
-    if (config.weekdays?.length) while (!config.weekdays.includes(firstAvailable.getUTCDay())) firstAvailable.setUTCDate(firstAvailable.getUTCDate() + 1);
+    if (config.weekdays?.length) while (!config.weekdays.includes(firstAvailable.getUTCDay()) && !config.extraDates?.includes(firstAvailable.toISOString().slice(0,10))) firstAvailable.setUTCDate(firstAvailable.getUTCDate() + 1);
     const initialDate = firstAvailable.toISOString().slice(0,10);
     displayed = new Date(`${initialDate.slice(0,7)}-01T12:00:00Z`);
     $('mode-notice').textContent = 'Consultando disponibilidad en Google Calendar…';

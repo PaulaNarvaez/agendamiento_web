@@ -5,3 +5,4 @@ node_modules/
 *.log
 .local-backups/
 public/.camila-*.tmp
+*.sqlite*
