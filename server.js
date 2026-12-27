@@ -82,6 +82,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && assets[url.pathname]) {
       const [file, type] = assets[url.pathname];
       const data = await readFile(root + file);
+      if (type === 'text/html') res.setHeader('Cache-Control', 'no-cache');
       res.writeHead(200, { 'Content-Type': type.startsWith('image/') ? type : `${type}; charset=utf-8` }); return res.end(data);
     }
     json(res, 404, { error: 'No encontrado.' });
