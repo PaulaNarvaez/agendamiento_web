@@ -1,4 +1,56 @@
 const $ = id => document.getElementById(id);
+const paths = {
+  calendar:'M6 5h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM8 3v4m8-4v4M3 10h18M8 15l2.5 2.5L16 13',
+  clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
+  user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-1a8 6 0 0 1 16 0v1',
+  lock:'M7 10V7a5 5 0 0 1 10 0v3M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Zm6 5v2',
+  add:'M5 12h14M12 5v14',
+  history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
+  note:'M13 4H6q-3 0-3 3v11q0 3 3 3h11q3 0 3-3v-6M9 15l1-4 9-9 3 3-9 9Z',
+  arrow:'M4 12h16m-7-7 7 7-7 7',
+  left:'M15 6l-6 6 6 6',
+  right:'M9 6l6 6-6 6',
+  check:'M4 13l5 5L20 6',
+  shield:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5ZM8 12l3 3 5-6',
+  stop:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM6 6l12 12'
+};
+const svgNS='http://www.w3.org/2000/svg';
+function icon(name) {
+  const svg=document.createElementNS(svgNS,'svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svgNS,'path');
+  path.setAttribute('d',paths[name]);
+  svg.append(path);
+  return svg;
+}
+for(const [id,symbol] of Object.entries({
+  appointments:'calendar',manage:'clock',prev:'left',next:'right',booked:'calendar',
+  openSlots:'clock',closedSlots:'stop',sessionView:'note',pastView:'history'
+})) $(id).prepend(icon(symbol));
+for(const id of ['user','token','account','password','confirm','code']) {
+  $(id).parentElement.prepend(icon(['user','account'].includes(id)?'user':'lock'));
+}
+document.querySelector('#record small').prepend(icon('shield'));
+document.querySelector('#login .primary').append(icon('arrow'));
+document.querySelector('#chart .primary').prepend(icon('check'));
+document.querySelector('#add button').prepend(icon('add'));
+const silk=document.querySelector('.silk g');
+for(let i=0;i<54;i++) {
+  const wave=document.createElementNS(svgNS,'path');
+  wave.setAttribute('d',`M0 ${302-i} C280 ${305-i*5} 390 ${-85+i*6} 560 ${116+i*2} S810 ${360-i*7} 940 ${-80+i*4}`);
+  silk.append(wave);
+}
+function historyView(show) {
+  $('history').hidden=!show;
+  $('editor').hidden=show;
+  $('sessionView').setAttribute('aria-pressed',!show);
+  $('pastView').setAttribute('aria-pressed',show);
+}
+$('sessionView').onclick=()=>historyView(false);
+$('pastView').onclick=()=>historyView(true);
+$('booked').onclick=()=>tab(false);
+$('openSlots').onclick=$('closedSlots').onclick=()=>tab(true);
 let readOnly, token, selected, version, today, dirty=false, timer, currentDate;
 const stamp = start => new Date(start).toLocaleString('es-CL',{timeZone:'America/Santiago',dateStyle:'medium',timeStyle:'short'});
 let noticeTimer;
@@ -111,6 +163,7 @@ async function day(date) {
   currentDate=$('date').value=date;
   week(date);
   $('count').textContent='…';
+  for(const value of document.querySelectorAll('#stats b')) value.textContent='–';
   dirty=false;
   $('chart').hidden=true;
   $('empty').hidden=false;
@@ -120,12 +173,26 @@ async function day(date) {
   $('add').hidden=true;
   const {events,hours,free}=await api('day',{date});
   $('count').textContent=events.length;
-  if(!events.length) $('events').textContent='Sin citas individuales de la web.';
+  const totals=[
+    ['booked',events.length,'Cita'],
+    ['openSlots',free.length,'Disponible'],
+    ['closedSlots',hours.filter(slot=>!slot.enabled).length,'Bloqueada']
+  ];
+  for(const [id,total,label] of totals) {
+    $(id).querySelector('b').textContent=total;
+    $(id).lastChild.textContent=' '+label+(total===1?'':'s');
+  }
+  if(!events.length) {
+    const empty=node('div','');
+    empty.className='no-events';
+    empty.append(icon('calendar'),node('strong','Sin citas para este día'),node('p','Selecciona otra fecha para ver sus reservas.'));
+    $('events').append(empty);
+  }
   for(const person of events) {
     const button=node('button',stamp(person.start)+'\n'+person.name+' · '+person.email);
     if(readOnly) { $('events').append(node('p',button.textContent)); continue; }
     const hour=new Date(person.start).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'});
-    button.replaceChildren(node('time',hour),node('strong',person.name),node('span',person.email));
+    button.replaceChildren(node('time',hour),node('strong',person.name),node('span',person.email),icon('right'));
     button.onclick=run(async()=>{
       if(!(await discard())) return;
       const chart=await api('chart',{id:person.id,email:person.email});
@@ -138,11 +205,14 @@ async function day(date) {
   }
   $('add').hidden=readOnly || date<today || Date.parse(date)>Date.parse(today)+89*86400000;
   for(const {hour,enabled} of hours) {
-    const row=node('div',hour);
+    const row=node('div','');
+    row.append(icon('clock'),node('time',hour));
     row.className='row';
     if($('add').hidden || (enabled && !free.includes(hour))) row.append(node('span',enabled?(free.includes(hour)?'Disponible':'Ocupada o pasada'):'Bloqueada'));
     else {
       const button=node('button',enabled?'Bloquear':'Habilitar');
+      button.prepend(icon(enabled?'stop':'add'));
+      button.setAttribute('aria-label',button.textContent+' '+hour);
       button.onclick=run(()=>change(hour,!enabled));
       row.append(button);
     }
@@ -164,9 +234,11 @@ function render(chart) {
   version=chart.version;
   $('empty').hidden=true;
   $('chart').hidden=false;
+  historyView(false);
+  $('initials').textContent=selected.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase();
   $('name').textContent=selected.name;
   $('contact').textContent=selected.email;
-  $('appointment').textContent=stamp(selected.start);
+  $('appointment').replaceChildren(icon('calendar'),stamp(selected.start));
   const session=chart.sessions.find(s=>s.id===selected.id);
   $('number').value=session?.number ?? (chart.sessions.at(-1)?.number || 0)+1;
   $('note').value=session?.note || '';

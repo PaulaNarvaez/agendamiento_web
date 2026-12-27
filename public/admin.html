@@ -1,14 +1,14 @@
 <!doctype html><html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Agenda privada · Camila Leiva</title><link rel="stylesheet" href="/admin.css?v=rose2">
-<script defer src="/admin.js?v=rose2"></script></head><body>
+<title>Agenda privada · Camila Leiva</title><link rel="stylesheet" href="/admin.css?v=studio1">
+<script defer src="/admin.js?v=studio1"></script></head><body>
 <header><a class="brand" href="/" aria-label="Terapia frecuencia amorosa, Camila Leiva, inicio"><img class="brand-emblem" src="/brand-emblem.png" width="64" height="64" alt="" decoding="async"><span class="brand-wordmark"><small class="brand-prefix">Terapia</small><strong>frecuencia amorosa</strong><span class="brand-professional">Ps. Camila Belén Leiva S.</span></span></a>
 <a id="home" href="/">Volver al sitio</a>
 <nav hidden id="tabs" aria-label="Panel profesional"><button id="appointments" aria-pressed="true">Agenda</button><button id="manage" aria-pressed="false">Horarios</button></nav>
 <button id="exit" hidden>Salir <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg></button></header>
 <main>
 <div id="access">
-<aside aria-hidden="true">
+<aside aria-hidden="true"><i class="orb"></i><i class="orb"></i>
 <svg class="flower" viewBox="-260 -260 520 520" fill="none" stroke="currentColor"><ellipse rx="94" ry="153" cy="-93" transform="rotate(0)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(15)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(30)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(45)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(60)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(75)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(90)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(105)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(120)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(135)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(150)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(165)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(180)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(195)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(210)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(225)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(240)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(255)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(270)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(285)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(300)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(315)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(330)"/><ellipse rx="94" ry="153" cy="-93" transform="rotate(345)"/></svg>
 <img src="/brand-emblem.png" alt="">
 <div>Tu espacio<br><em>profesional.</em></div>
@@ -16,7 +16,7 @@
 <form id="login"><small>PANEL PROFESIONAL</small><h1>Iniciar sesión</h1>
 <label>Usuario<input id="user" autocomplete="username" autocapitalize="none" required></label>
 <label>Contraseña<input type="password" autocomplete="current-password" id="token" required><button id="reveal" type="button" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></label>
-<button class="primary">Ingresar <span>→</span></button>
+<button class="primary">Ingresar</button>
 <button type="button" id="forgot">Olvidé mi contraseña</button></form>
 <form id="recovery" hidden>
 <small>ACCESO PRIVADO</small><h1>Restablecer contraseña</h1>
@@ -34,27 +34,38 @@
 <p id="noticeText"></p><div class="row"><button id="cancel" value="cancel">Volver</button><button class="primary" id="accept" value="ok">Aceptar</button></div>
 </form></dialog>
 <div id="desk" hidden>
+<div class="day-card">
+<svg class="silk" viewBox="0 0 900 320" preserveAspectRatio="none" fill="none" aria-hidden="true">
+<defs><linearGradient id="thread"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".32" stop-color="#fff"/><stop offset=".63" stop-color="#b66389"/><stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#ba789f"/></linearGradient></defs>
+<g stroke="url(#thread)" stroke-width="1.1"></g></svg>
 <div id="heading"><div><small>HORA DE CHILE</small><h1 id="dayTitle">Mi agenda</h1></div>
 <div class="row"><button id="today">Hoy</button>
-<button id="prev" aria-label="Día anterior">←</button><input aria-label="Fecha" type="date" id="date"><button id="next" aria-label="Día siguiente">→</button></div>
+<button id="prev" aria-label="Día anterior"></button><input aria-label="Fecha" type="date" id="date"><button id="next" aria-label="Día siguiente"></button></div>
 </div>
-<div id="week" aria-label="Días de la semana"></div>
+<div id="stats" aria-label="Resumen del día">
+<button id="booked"><b>–</b> Citas</button>
+<button id="openSlots"><b>–</b> Disponibles</button>
+<button id="closedSlots"><b>–</b> Bloqueadas</button>
+</div>
+<div id="week" aria-label="Días de la semana"></div></div>
 <div id="panels"><section>
-<div id="schedule"><h2>Citas <span id="count"></span></h2><div id="events"></div></div>
+<div id="schedule"><h2>Citas del día <span id="count"></span></h2><div id="events"></div></div>
 <div id="availability" hidden><h2>Disponibilidad</h2><p id="duration"></p>
 <div id="hours"></div>
 <form class="row" id="add"><input aria-label="Hora adicional" type="time" id="time" required><button>Habilitar</button></form></div>
 </section>
 <section id="record"><small>FICHA PRIVADA</small>
-<div id="empty"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 38V11q0-3 3-3h10l5 6h15q3 0 3 3v21q0 3-3 3H9q-3 0-3-3Z"/><path d="M19 27h10m-5-5v10"/></svg><h2>Ficha del paciente</h2><p>Selecciona una cita para consultar el historial o registrar una sesión.</p></div>
+<div id="empty"><div class="folder"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 38V11q0-3 3-3h10l5 6h15q3 0 3 3v21q0 3-3 3H9q-3 0-3-3Z"/><path d="M19 27h10m-5-5v10"/></svg></div><h2>Ficha del paciente</h2><p>Selecciona una cita para consultar el historial o registrar una sesión.</p></div>
 <form id="chart" hidden autocomplete="off">
-<h1 id="name"></h1><p id="contact"></p>
+<div class="identity"><div id="initials" aria-hidden="true"></div><div><h1 id="name"></h1><p id="contact"></p></div></div>
+<div id="views"><button type="button" id="sessionView" aria-pressed="true">Sesión</button><button type="button" id="pastView" aria-pressed="false">Historial</button></div>
+<div id="editor">
 <label>Motivo de consulta<textarea id="reason" maxlength="10000"></textarea></label>
 <label>Resumen del paciente<textarea id="summary" maxlength="10000"></textarea></label>
 <hr><h2 id="appointment"></h2>
 <label>Número de sesión<input type="number" id="number" min="1" max="9999" required></label>
 <label>Resumen de la cita<textarea rows="5" maxlength="10000" id="note"></textarea></label>
 <button class="primary">Guardar ficha y sesión</button>
-<h2>Historial de sesiones</h2><div id="history"></div>
+</div><div id="history" hidden></div>
 </form></section></div></div>
 </main></body></html>
