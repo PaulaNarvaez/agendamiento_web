@@ -22,7 +22,7 @@ nav button{min-width:112px}
 #access{max-width:960px;margin:clamp(20px,7vh,100px) auto 40px;display:grid;grid-template-columns:46% 54%;overflow:hidden}
 aside{position:relative;isolation:isolate;overflow:hidden;display:grid;justify-items:center;align-content:center;gap:32px;text-align:center;background:radial-gradient(ellipse at 30% 20%,#fffaf7,transparent 60%),linear-gradient(145deg,#f7dce2,#f2e8ef 65%,#ead6e3);font:46px/1.02 Georgia;letter-spacing:-1.8px}
 aside em{color:var(--rose)}
-.flower{width:126%;position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);color:#92547727;z-index:-1}
+.flower{width:114%;max-height:98%;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#92547725;mask-image:radial-gradient(circle,transparent 18%,black 48%);z-index:-1}
 aside img{width:140px;filter:drop-shadow(0 10px 20px #92547722)}
 #login,#recovery{align-self:center;padding:clamp(34px,5vw,72px)}
 small{display:block;letter-spacing:2.2px;font-size:11px;font-weight:bold;color:var(--purple)}
@@ -39,7 +39,13 @@ button:hover{background:var(--lavender)}
 .primary,nav [aria-pressed=true],#week [aria-pressed=true]{background:var(--rose);color:white}
 .primary{padding:14px 22px}
 .primary:hover{background:var(--ink)}
-#access button:not(#reveal){width:100%}
+#access .primary,#back{width:100%}
+#login{text-align:center}
+#login input{text-align:center;padding-inline:46px}
+#login .primary{position:relative}
+#login .primary svg{position:absolute;left:calc(50% + 42px)}
+#forgot{width:fit-content;margin:0 auto;padding:10px 12px;min-height:44px;border-radius:12px;text-decoration:underline;text-decoration-color:#d8b8cb;text-underline-offset:4px}
+#forgot:hover{background:#fcf5f8;text-decoration-color:currentColor}
 #login .primary{margin:26px 0 10px}
 #login .primary span{font-size:22px;line-height:1}
 #forgot,#back{color:var(--rose);font-size:14px}
@@ -118,8 +124,8 @@ input:focus,textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 
 #login .primary:hover svg{transform:translateX(5px)}
 #login .primary:hover{filter:brightness(.92)}
 #reveal[aria-pressed=true]:after{content:'';position:absolute;width:24px;height:2px;background:currentColor;transform:rotate(45deg)}
-.orb{position:absolute;z-index:-1;width:90px;aspect-ratio:1;right:-14px;top:12%;border-radius:50%;background:radial-gradient(circle at 32% 23%,white,#f7dae8 26%,#cd90ae 65%,#ebcede 86%);box-shadow:inset 5px 3px 8px white,0 15px 30px #93587525}
-.orb+.orb{width:52px;top:76%;left:9%;opacity:.8}
+.orb{position:absolute;z-index:-1;width:90px;aspect-ratio:1;right:6%;top:10%;border-radius:50%;background:radial-gradient(circle at 32% 23%,white,#f7dae8 26%,#cd90ae 65%,#ebcede 86%);box-shadow:inset 5px 3px 8px white,0 15px 30px #93587525}
+.orb+.orb{width:52px;top:81%;left:9%;opacity:.8}
 #tabs,#views{display:grid;grid-template-columns:1fr 1fr;position:relative;isolation:isolate;gap:0}
 #tabs{position:absolute}
 #tabs::before,#views::before{content:'';position:absolute;inset:5px auto 5px 5px;width:calc(50% - 5px);border-radius:32px;background:var(--rose);box-shadow:0 3px 9px #87456629;z-index:-1;transition:transform .32s cubic-bezier(.2,.76,.2,1)}
@@ -226,7 +232,7 @@ input:focus,textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 
   #access aside{display:grid;height:92px;background:linear-gradient(115deg,#fcecf1,#f0d8e6 72%,#f2e8ef)}
   #access:has(#recovery:not([hidden])) aside,aside div{display:none}
   aside img{width:65px}
-  .flower{width:300px;top:50%}
+  .flower{width:300px;max-height:none}
   .orb{width:52px;right:9%;top:62%}
   .orb+.orb{width:32px;top:18%;left:12%}
 }
