@@ -239,3 +239,30 @@ footer.site-footer{display:block;max-width:1320px;margin:28px auto 0;padding:58p
   .header .button.small .arrow { width: 17px; height: 17px; }
 }
 .footer-social[href^="mailto:"] { gap: 8px; }
+
+.closing { position: relative; isolation: isolate; overflow: hidden; }
+.closing .object-ring { left: 4%; top: 13%; width: min(17vw, 210px); height: auto; aspect-ratio: 1; }
+.closing .glass-ring { inset: 6%; border-width: 0; }
+.closing .object-pearl { right: 10%; top: 19%; width: min(9vw, 115px); height: auto; aspect-ratio: 1; }
+.closing .object-orb { left: auto; right: 17%; bottom: 5%; width: 74px; height: 74px; }
+.closing .object-satellite { left: 20%; top: 79%; }
+@media (max-width: 900px) {
+  .closing .object-orb { right: 3%; bottom: 1%; }
+  .closing .object-satellite { left: 9%; }
+  .closing .object-pearl { right: 4%; }
+}
+@media (max-width: 700px) {
+  .closing .object-ring { left: -31px; top: 4%; width: 68px; }
+  .closing .object-pearl { right: -14px; top: 5%; width: 45px; }
+  .closing .object-orb { right: -37px; bottom: -34px; }
+  .closing .object-satellite { left: 4%; top: 94%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .closing .motion-stage:not(.is-paused) {
+    transition: scale 1.5s cubic-bezier(.2,.7,.3,1), opacity 1s ease-out;
+  }
+  .closing .motion-stage.is-offscreen:not(.is-paused) {
+    scale: 1.14;
+    opacity: 0;
+  }
+}
