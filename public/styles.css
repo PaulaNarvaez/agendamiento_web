@@ -252,10 +252,39 @@ footer.site-footer{display:block;max-width:1320px;margin:28px auto 0;padding:58p
   .closing .object-pearl { right: 4%; }
 }
 @media (max-width: 700px) {
-  .closing .object-ring { left: -31px; top: 4%; width: 68px; }
-  .closing .object-pearl { right: -14px; top: 5%; width: 45px; }
-  .closing .object-orb { right: -37px; bottom: -34px; }
-  .closing .object-satellite { left: 4%; top: 94%; }
+  .closing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 132px 22px 36px;
+    background: radial-gradient(ellipse at 50% 13%, #fff7fa, transparent 66%), #ecdce5;
+  }
+  .closing > .eyebrow, .closing .object-orb { display: none; }
+  .closing .motion-stage { bottom: auto; height: 130px; }
+  .closing .object-ring { left: calc(50% - 57px); top: 20px; width: 100px; }
+  .closing .object-pearl { right: calc(50% - 69px); top: 67px; width: 46px; }
+  .closing .object-satellite { left: calc(50% - 82px); top: 54px; width: 17px; height: 17px; }
+  .closing .object-body { animation-name: closing-float; }
+  .closing h2 { font-size: clamp(34px, 10vw, 44px); line-height: 1.08; letter-spacing: -.055em; margin: 0 0 28px; }
+  .closing .button {
+    display: grid;
+    grid-template-columns: 22px 1fr 22px;
+    align-items: center;
+    justify-items: center;
+    width: min(100%, 290px);
+    min-height: 54px;
+    margin: 0;
+    padding: 12px 20px;
+    gap: 8px;
+  }
+  .closing .button + .button { margin-top: 12px; }
+  @keyframes closing-float {
+    0%, 100% { translate: 0 0; rotate: -6deg; }
+    50% { translate: 3px -9px; rotate: 8deg; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .closing .object-body { animation: none; }
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .closing .motion-stage:not(.is-paused) {
