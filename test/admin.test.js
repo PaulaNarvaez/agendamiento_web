@@ -62,3 +62,24 @@ test('sin almacenamiento permanente permite entrar y rechaza toda escritura',asy
   assert.equal((await send({action:'login'})).body.readOnly,true);
   for (const action of ['save','chart','hour']) assert.equal((await send({action})).status,403);
 });
+
+test('eliminar horas extra habilitadas y bloqueadas conserva la pauta, citas y otras fechas',async t=>{
+  const {admin,send,options,db}=setup(t);
+  const date=localDate(new Date(Date.now()+86400000));
+  const other=localDate(new Date(Date.now()+172800000));
+  options.schedule[new Date(date).getUTCDay()]=['09:00'];
+  const input={date,hour:'12:40',action:'hour',enabled:true};
+  const remove={date,hour:'12:40',action:'deleteHour'};
+  await send({...input,date:other});
+  for(const enabled of [true,false]){
+    assert.equal((await send({...input,enabled})).status,200);
+    assert.equal((await admin.plan(date))[1].extra,true);
+    assert.equal((await send(remove)).status,200);
+    assert.deepEqual(await admin.plan(date),[{hour:'09:00',enabled:true,extra:false}]);
+    assert.deepEqual(admin.dates(),[other]);
+  }
+  assert.equal((await send({...remove,hour:'09:00'})).status,409);
+  db.prepare('INSERT INTO hours VALUES(?,?,1)').run(date,'12:00');
+  assert.equal((await send({...remove,hour:'12:00'})).status,409);
+  assert.equal((await admin.plan(date)).length,2);
+});

@@ -25,7 +25,7 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
     const regular = schedule[new Date(date).getUTCDay()] || [];
     const hours = new Map(regular.map(hour => [hour,true]));
     for (const row of pg ? await pg.changes(date) : changes(date)) hours.set(row.hour, Boolean(row.enabled));
-    return [...hours].sort().map(([hour,enabled]) => ({hour,enabled}));
+    return [...hours].sort().map(([hour,enabled]) => ({hour,enabled,extra:!regular.includes(hour)}));
   }
   function dates() {
     if (pg) return pg.dates(localDate());
@@ -84,7 +84,7 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
       if(action==='login') return ok(config);
     }
     if (!db && !pg && action !== 'day') return fail(403,'Agenda en modo consulta.');
-    if (action === 'day' || action === 'hour') {
+    if (action === 'day' || action === 'hour' || action === 'deleteHour') {
       if (typeof date !== 'string' || !validDate(date)) return invalid();
       if (action === 'day') {
         const next = new Date(Date.parse(date)+86400000).toISOString().slice(0,10);
@@ -92,12 +92,21 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
         const free = await available(date);
         return ok({events:events.map(patient).filter(Boolean), hours:await plan(date), free:free.map(s=>s.hour)});
       }
-      if (typeof enabled !== 'boolean' || typeof hour !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hour)
+      if ((action==='hour' && typeof enabled !== 'boolean') || typeof hour !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hour)
           || date < localDate() || Date.parse(date)>Date.now()+89*86400000) return invalid();
       return enqueue(async () => {
         const minutes = h => Number(h.slice(0,2))*60 + Number(h.slice(3));
         const slot = slotsFor(date,[hour],duration)[0];
         if (!slot || clock.format(new Date(slot.start)) !== hour || minutes(hour)+duration>1440) return invalid();
+        if (action==='deleteHour') {
+          const target=(await plan(date)).find(s=>s.hour===hour && s.extra);
+          if (!target) return fail(409,'Solo puedes eliminar horas adicionales de esta fecha.');
+          if (target.enabled && !(await available(date,[hour])).length)
+            return fail(409,'La hora ya está ocupada. No se modificó ninguna cita.');
+          if (pg) await pg.deleteHour(date,hour);
+          else db.prepare('DELETE FROM hours WHERE date=? AND hour=?').run(date,hour);
+          return ok({});
+        }
         if (enabled) {
           if ((await plan(date)).some(s=>s.enabled && s.hour!==hour && Math.abs(minutes(s.hour)-minutes(hour))<duration))
             return fail(409,'Se superpone con otra hora habilitada.');

@@ -49,6 +49,9 @@ export function chartStore(pool) {
     async dates(today) {
       return (await pool.query('SELECT DISTINCT date FROM camila_hours WHERE enabled AND date >= $1 ORDER BY date LIMIT 100',[today])).rows.map(r=>r.date);
     },
+    async deleteHour(date,hour) {
+      await pool.query('DELETE FROM camila_hours WHERE date=$1 AND hour=$2',[date,hour]);
+    },
     async setHour(date,hour,enabled) {
       await pool.query('INSERT INTO camila_hours VALUES ($1,$2,$3) ON CONFLICT(date,hour) DO UPDATE SET enabled=EXCLUDED.enabled',[date,hour,enabled]);
     },

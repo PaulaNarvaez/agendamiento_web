@@ -230,3 +230,12 @@ input:focus,textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 
   .orb{width:52px;right:9%;top:62%}
   .orb+.orb{width:32px;top:18%;left:12%}
 }
+
+.hour-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#hours .remove-hour{background:white;color:#963b56;border:1px solid #eed6df}
+#hours .remove-hour:hover{background:#963b56;color:white}
+@media(max-width:480px){
+  #hours .row{flex-wrap:wrap;gap:8px}
+  .hour-actions{gap:5px}
+  #hours .hour-actions button{font-size:13px;padding:10px 9px;gap:4px}
+}

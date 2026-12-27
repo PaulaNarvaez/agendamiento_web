@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 const paths = {
+  trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
   calendar:'M6 5h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM8 3v4m8-4v4M3 10h18M8 15l2.5 2.5L16 13',
   clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
   user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-1a8 6 0 0 1 16 0v1',
@@ -60,12 +61,12 @@ function message(text) {
   $('status').hidden=!text;
   if(text && text!=='Procesando…') noticeTimer=setTimeout(()=>message(''),2400);
 }
-function popup(text,confirming=false) {
+function popup(text,confirmLabel) {
   message('');
   const dialog=$('notice');
   $('noticeText').textContent=text;
-  $('accept').textContent=confirming?'Descartar':'Entendido';
-  $('cancel').hidden=!confirming;
+  $('accept').textContent=confirmLabel || 'Entendido';
+  $('cancel').hidden=!confirmLabel;
   dialog.returnValue='';
   dialog.showModal();
   return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='ok'),{once:true}));
@@ -117,7 +118,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted) lock()});
 window.addEventListener('beforeunload',e=>{if(token && dirty) e.preventDefault()});
 $('exit').onclick = async () => {if(await discard()) lock()};
 $('chart').oninput = () => dirty=true;
-function discard(){return !dirty || popup('¿Descartar los cambios sin guardar?',true)}
+function discard(){return !dirty || popup('¿Descartar los cambios sin guardar?','Descartar')}
 async function api(action,fields={}) {
   const response=await fetch('/api/admin',{method:'POST',keepalive:action==='logout',headers:{...(token?{Authorization:'Bearer '+token}:{}),'X-Admin-User':$(action==='reset'?'account':'user').value.trim().toLowerCase(),'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
   const result=await response.json();
@@ -204,7 +205,7 @@ async function day(date) {
     $('events').append(button);
   }
   $('add').hidden=readOnly || date<today || Date.parse(date)>Date.parse(today)+89*86400000;
-  for(const {hour,enabled} of hours) {
+  for(const {hour,enabled,extra} of hours) {
     const row=node('div','');
     row.append(icon('clock'),node('time',hour));
     row.className='row';
@@ -214,7 +215,26 @@ async function day(date) {
       button.prepend(icon(enabled?'stop':'add'));
       button.setAttribute('aria-label',button.textContent+' '+hour);
       button.onclick=run(()=>change(hour,!enabled));
-      row.append(button);
+      const actions=node('div','');
+      actions.className='hour-actions';
+      actions.append(button);
+      if(extra) {
+        const remove=node('button','Eliminar');
+        remove.className='remove-hour';
+        remove.prepend(icon('trash'));
+        remove.setAttribute('aria-label','Eliminar hora adicional '+hour);
+        remove.onclick=run(async()=>{
+          if(dirty) throw new Error('Guarda la ficha antes de modificar horarios.');
+          const label=new Date(date+'T12:00:00Z').toLocaleDateString('es-CL',{dateStyle:'long',timeZone:'UTC'});
+          if(!await popup('¿Eliminar la hora extra de las '+hour+' del '+label+'? No se cancelará ninguna cita.','Eliminar')) return;
+          await api('deleteHour',{date,hour});
+          if($('time').value===hour) $('time').value='';
+          await day(date);
+          message('Hora eliminada.');
+        });
+        actions.append(remove);
+      }
+      row.append(actions);
     }
     $('hours').append(row);
   }
