@@ -7,7 +7,7 @@ test('códigos de la creadora, renovación, caducidad y revocación',async t=>{
   const db=new PGlite();
   t.after(()=>db.close());
   const pool={query:(sql,args)=>args ? db.query(sql,args) : db.exec(sql)};
-  const user='camila', first='contraseña inicial ficticia', next='nueva contraseña ficticia';
+  const user='camila', first='contraseña inicial ficticia', next='Prueba8!';
   const auth=await accounts(pool,first);
   const generate=async()=> (await db.query("SELECT public.codigo_agenda('camila') AS code")).rows[0].code;
   const session=await auth.login(user,first);
@@ -15,7 +15,7 @@ test('códigos de la creadora, renovación, caducidad y revocación',async t=>{
   const old=await generate();
   const code=await generate();
   assert.equal(await auth.reset(user,old,next),false);
-  assert.equal(await auth.reset(user,code,'corta'),false);
+  assert.equal(await auth.reset(user,code,'Prueba7'),false);
   assert.ok(await auth.reset(user,code,next));
   assert.equal(await auth.reset(user,code,first),false);
   assert.equal(await auth.valid(user,session),false);

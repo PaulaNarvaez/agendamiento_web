@@ -52,7 +52,7 @@ export async function accounts(pool,initialPassword) {
     logout(session) { sessions.delete(session); },
     async reset(username,code,password) {
       if (username!==user || typeof code!=='string' || !/^[A-F0-9]{12}$/.test(code) ||
-          typeof password!=='string' || password.trim().length<15 || password.length>128) return false;
+          typeof password!=='string' || password.trim().length<8 || password.length>128) return false;
       const {rows:[row]}=await pool.query(`UPDATE public.camila_accounts SET attempts=attempts+1
         WHERE username=$1 AND expires_at>clock_timestamp() AND attempts<5
         RETURNING reset_hash=sha256(convert_to($2::text,'UTF8')) AS matched`,[user,code]);

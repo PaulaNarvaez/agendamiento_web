@@ -149,7 +149,7 @@ $('forgot').onclick=run(async()=>{
 $('back').onclick=showLogin;
 $('recovery').onsubmit=run(async()=>{
   const password=$('password').value;
-  if(password.trim().length<15) return message('Usa al menos 15 caracteres sin contar espacios al inicio o al final.');
+  if(password.trim().length<8) return message('Usa al menos 8 caracteres sin contar espacios al inicio o al final.');
   if(password!==$('confirm').value) return message('Las contraseñas no coinciden.');
   await api('reset',{code:$('code').value.trim().toUpperCase(),password});
   $('user').value=$('account').value;

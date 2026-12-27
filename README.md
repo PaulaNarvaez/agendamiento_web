@@ -326,4 +326,4 @@ SELECT public.codigo_agenda('camila');
 
 Entrega únicamente el resultado a Camila por un canal privado. Caduca en diez minutos, admite cinco intentos y se invalida al emitir otro. La consulta se ejecuta con privilegios del invocador. Restringe los permisos de la base y el acceso al proyecto a personas autorizadas. No hay una ruta web para emitir códigos.
 
-En /admin, Camila elige «Olvidé mi contraseña», introduce su usuario, el código y dos veces su nueva contraseña de al menos 15 caracteres. Al guardarla se cierran las sesiones existentes. Los cambios de contraseña no modifican la clave de las fichas.
+En /admin, Camila elige «Olvidé mi contraseña», introduce su usuario, el código y dos veces su nueva contraseña de al menos 8 caracteres. Al guardarla se cierran las sesiones existentes. Los cambios de contraseña no modifican la clave de las fichas.
