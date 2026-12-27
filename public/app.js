@@ -59,7 +59,7 @@ $('continue').addEventListener('click', () => {
   $('selection-summary').textContent = `${formatDate(selectedDate)} · ${selectedHour} · Hora de Chile`;
   if (!config?.bookingEnabled) return;
   $('form-status').textContent = '';
-  $('submit').textContent = 'Confirmar reserva ↗'; showStep('data'); $('name').focus();
+  showStep('data'); $('name').focus();
 });
 $('back').addEventListener('click', () => showStep('date'));
 $('new-booking').addEventListener('click', () => { $('booking-form').reset(); showStep('date'); selectDate(selectedDate); });
