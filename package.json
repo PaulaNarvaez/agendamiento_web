@@ -22,5 +22,8 @@
     "reservas": "node --env-file-if-exists=.env scripts/reservations.js",
     "configurar:google": "node scripts/setup-env.js --replace-google && node --env-file-if-exists=.env scripts/connect-google.js && node --env-file-if-exists=.env scripts/check-google.js",
     "setup:agenda": "node scripts/setup-agenda.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

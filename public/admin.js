@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let token, selected, version, today, dirty=false, timer, currentDate;
+let readOnly, token, selected, version, today, dirty=false, timer, currentDate;
 const stamp = start => new Date(start).toLocaleString('es-CL',{timeZone:'America/Santiago',dateStyle:'medium',timeStyle:'short'});
 const message = text => $('status').textContent = text;
 function lock() {
@@ -48,6 +48,11 @@ $('login').onsubmit=run(async()=>{
   resetTimer();
   today=config.today;
   $('duration').textContent=config.duration+' min por sesión. Los cambios afectan solo esta fecha y no cancelan citas.';
+  readOnly=config.readOnly;
+  if(readOnly) {
+    $('empty').textContent='Modo consulta. Las fichas y los cambios de horario se habilitarán al conectar el almacenamiento permanente.';
+    $('duration').textContent=config.duration+' min por sesión · Solo lectura';
+  }
   await day(today);
 });
 async function day(date) {
@@ -63,6 +68,7 @@ async function day(date) {
   if(!events.length) $('events').textContent='Sin citas individuales de la web.';
   for(const person of events) {
     const button=node('button',stamp(person.start)+'\n'+person.name+' · '+person.email);
+    if(readOnly) { $('events').append(node('p',button.textContent)); continue; }
     button.onclick=run(async()=>{
       if(!discard()) return;
       const chart=await api('chart',{id:person.id,email:person.email});
@@ -73,11 +79,11 @@ async function day(date) {
     });
     $('events').append(button);
   }
-  $('add').hidden=date<today || Date.parse(date)>Date.parse(today)+89*86400000;
+  $('add').hidden=readOnly || date<today || Date.parse(date)>Date.parse(today)+89*86400000;
   for(const {hour,enabled} of hours) {
     const row=node('div',hour);
     row.className='row';
-    if($('add').hidden || (enabled && !free.includes(hour))) row.append(node('span',enabled?'Ocupada o pasada':'Bloqueada'));
+    if($('add').hidden || (enabled && !free.includes(hour))) row.append(node('span',enabled?(free.includes(hour)?'Disponible':'Ocupada o pasada'):'Bloqueada'));
     else {
       const button=node('button',enabled?'Bloquear':'Habilitar');
       button.onclick=run(()=>change(hour,!enabled));

@@ -302,13 +302,13 @@ Si el portafolio añade otro dominio, agrega su origen exacto en Render → Envi
 
 Abre `/admin` en el mismo dominio de la agenda. Requiere Node 24, la conexión de Google existente y estas tres variables privadas en el servidor.
 
-- `ADMIN_DB` indica la ruta absoluta a un archivo SQLite en un directorio privado persistente, por ejemplo `/var/data/camila.sqlite`. Sin esta variable el panel está deshabilitado. Mantén una sola instancia de la aplicación.
+- `ADMIN_DB` indica la ruta absoluta a un archivo SQLite en un directorio privado persistente, por ejemplo `/var/data/camila.sqlite`. Como alternativa a SQLite configura únicamente `ADMIN_DATABASE_URL` con la URL de PostgreSQL de Neon. Sin ninguna base el panel con contraseña permite solo consultar la agenda. Mantén una sola instancia de la aplicación.
 - `ADMIN_TOKEN` es la contraseña del usuario `camila`. Guárdala en un gestor de contraseñas. Puedes reemplazarla y reiniciar para revocar el acceso.
 - `ADMIN_KEY` cifra los registros. Consérvala por separado en un gestor de secretos. Si la pierdes no podrás recuperar las fichas. Cambiarla requiere migrar los datos.
 
 Ejecuta dos veces `openssl rand -hex 32` en un entorno privado para generar valores distintos para el token y la clave. Nunca los subas a Git. Usa HTTPS y evita registrar cuerpos o cabeceras de autorización en el proxy. El panel se bloquea tras 15 minutos de inactividad y descarta cambios pendientes.
 
-El plan gratuito de render.yaml usa almacenamiento efímero. Antes de activar el panel en producción, configura un servicio con disco persistente, monta el directorio, limita el acceso, programa respaldos consistentes de SQLite y prueba la restauración. Verifica los requisitos de privacidad y conservación de fichas clínicas antes de ingresar datos reales.
+El plan gratuito de render.yaml usa almacenamiento efímero. Para producción usa Neon con una base dedicada o SQLite en un disco persistente. Limita el acceso, programa respaldos y prueba la restauración. Verifica los requisitos de privacidad y conservación de fichas clínicas antes de ingresar datos reales.
 
 Elige una fecha en hora de Chile y abre una reserva individual de la web. Verifica el correo antes de escribir. Un mismo correo comparte ficha, incluso si lo usan varias personas. Un cambio de correo abre una ficha distinta. El historial reúne las sesiones guardadas y conserva la fecha registrada al guardar. Las notas no se envían a Google. El número sugerido continúa desde el mayor registrado y se puede editar para cargar sesiones antiguas.
 

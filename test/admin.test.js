@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { createAdmin } from '../admin.js';
 import { localDate } from '../scheduling.js';
 
-function setup(t) {
+function setup(t,readonly=false) {
   const db = new DatabaseSync(':memory:');
   t.after(()=>db.close());
   const token = randomBytes(32).toString('hex');
@@ -19,7 +19,7 @@ function setup(t) {
   const options = {db,token,key:randomBytes(32),schedule:{},duration:55,google,calendar:'test',
     available:async(date,[hour])=>hour==='12:00'?[]:[{hour}],enqueue:fn=>fn(),
     json:(_,status,body)=>({status,body})};
-  const admin = createAdmin(options);
+  const admin = createAdmin(readonly ? {...options,db:undefined} : options);
   function send(input,secret=token) {
     const req = Readable.from([JSON.stringify({email,...input})]);
     req.headers = {'x-admin-user':'camila',authorization:'Bearer '+secret,'content-type':'application/json'};
@@ -54,5 +54,11 @@ test('habilitar y bloquear una fecha especial respeta Google y evita superposici
   assert.equal((await send({...input,hour:'12:00'})).status,409);
   assert.equal((await send({...input,enabled:false})).status,200);
   assert.deepEqual(admin.dates(),[]);
-  assert.equal(admin.plan(date)[0].enabled,false);
+  assert.equal((await admin.plan(date))[0].enabled,false);
+});
+
+test('sin almacenamiento permanente permite entrar y rechaza toda escritura',async t=>{
+  const {send}=setup(t,true);
+  assert.equal((await send({action:'login'})).body.readOnly,true);
+  for (const action of ['save','chart','hour']) assert.equal((await send({action})).status,403);
 });

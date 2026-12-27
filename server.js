@@ -22,17 +22,26 @@ function enqueue(task) {
   bookingQueue = action.catch(() => {});
   return action;
 }
-const {ADMIN_DB, ADMIN_KEY, ADMIN_TOKEN} = process.env;
-let db;
-if (ADMIN_DB) {
+const {ADMIN_DATABASE_URL, ADMIN_DB, ADMIN_KEY, ADMIN_TOKEN} = process.env;
+let db, pg;
+if (ADMIN_DB && ADMIN_DATABASE_URL) throw Error('Elige una sola base de fichas.');
+if (ADMIN_DB || ADMIN_DATABASE_URL) {
   if (!/^[a-f0-9]{64}$/i.test(ADMIN_KEY || '') || !/^[a-f0-9]{64}$/i.test(ADMIN_TOKEN || '') || ADMIN_KEY === ADMIN_TOKEN)
     throw new Error('Configura ADMIN_KEY y ADMIN_TOKEN con secretos hexadecimales independientes de 32 bytes.');
+}
+if (ADMIN_DATABASE_URL) {
+  const { openPostgres } = await import('./postgres.js');
+  try { pg = await openPostgres(ADMIN_DATABASE_URL,Buffer.from(ADMIN_KEY,'hex')); }
+  catch { throw Error('No se pudo iniciar la base de la agenda.'); }
+}
+if (ADMIN_DB) {
   const { DatabaseSync } = await import('node:sqlite');
   db = new DatabaseSync(ADMIN_DB);
 }
-const admin = createAdmin({db,key:Buffer.from(ADMIN_KEY || '', 'hex'),token:ADMIN_TOKEN,schedule,duration,google,
+const admin = createAdmin({db,pg,key:Buffer.from(ADMIN_KEY || '', 'hex'),token:ADMIN_TOKEN,schedule,duration,google,
   calendar:live && process.env.GOOGLE_CALENDAR_ID,available,enqueue,json});
-async function available(date, hours = admin.plan(date).filter(s=>s.enabled).map(s=>s.hour)) {
+async function available(date, hours) {
+  hours ??= (await admin.plan(date)).filter(s=>s.enabled).map(s=>s.hour);
   const candidates = slotsFor(date, hours, duration);
   if (!live || !candidates.length) return candidates;
   const data = await google('freeBusy', { method: 'POST', body: JSON.stringify({ timeMin: candidates[0].start, timeMax: candidates.at(-1).end, timeZone: zone, items: [{ id: process.env.GOOGLE_CALENDAR_ID }] }) });
@@ -57,7 +66,7 @@ const server = http.createServer(async (req, res) => {
       catch { return json(res,503,{error:'No se pudo completar la operación. Revisa la conexión y la configuración.'}); }
     }
     if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { status: 'ok' });
-    if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { bookingEnabled: live, duration: live ? duration : null, price: live ? Number(process.env.SESSION_PRICE_CLP) : null, modality: 'online', hasPortrait: Boolean(await findPortrait(root)), timeZone: zone, extraDates: live ? admin.dates() : [], weekdays: live ? weekdays : [], today: localDate() });
+    if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { bookingEnabled: live, duration: live ? duration : null, price: live ? Number(process.env.SESSION_PRICE_CLP) : null, modality: 'online', hasPortrait: Boolean(await findPortrait(root)), timeZone: zone, extraDates: live ? await admin.dates() : [], weekdays: live ? weekdays : [], today: localDate() });
     if (req.method === 'GET' && url.pathname === '/api/availability') {
       if (!live) return json(res, 503, { code: 'AGENDA_UNAVAILABLE', error: 'La agenda aún no está habilitada. No se pueden realizar reservas en este momento.' });
       const date = url.searchParams.get('date');
@@ -129,4 +138,20 @@ server.listen(Number(process.env.PORT || 3000), '0.0.0.0', () => {
   console.log(`  Estado: ${live ? 'Google Calendar configurado' : 'Reservas deshabilitadas: falta completar la configuración'}`);
   if (!live) console.log(`\n${configurationReport()}`);
   console.log('\nAbre la URL en tu navegador. Para detener: Ctrl+C.\n');
+});
+
+// Verifica el ingreso en el propio servidor sin registrar credenciales ni citas.
+if (ADMIN_TOKEN && live) server.once('listening', async () => {
+  try {
+    const url = 'http://127.0.0.1:' + server.address().port + '/api/admin';
+    const login = await fetch(url, {method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
+      headers:{'content-type':'application/json','x-admin-user':'camila',authorization:'Bearer '+ADMIN_TOKEN},
+      body:JSON.stringify({action:'login'})});
+    if (!login.ok) throw Error();
+    const {today,readOnly} = await login.json();
+    console.log('Panel profesional activo en modo ' + (readOnly ? 'consulta' : 'edición'));
+    const {listSessions} = await import('./reservations.js');
+    await listSessions(google,process.env.GOOGLE_CALENDAR_ID,today,new Date(Date.parse(today)+86400000).toISOString().slice(0,10));
+    console.log('Panel profesional conectado a Calendar');
+  } catch { console.warn('No se pudo verificar el acceso profesional o Calendar.'); }
 });
