@@ -212,15 +212,15 @@ input:focus,textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 
   @keyframes bloom{from{scale:.92;opacity:0}to{scale:1;opacity:1}}
   @keyframes drift{to{translate:0 -12px}}
   @keyframes flow{to{transform:translate(0,-14px) scaleY(1.09)}}
-  @keyframes spin{to{transform:translate(-50%,-50%) rotate(15deg)}}
+  @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
   #access,#desk,#login,#recovery,#editor,#history,#chart,#availability,#schedule,details[open] p{animation:arrive .3s ease-out}
   #events button,#hours .row{animation:arrive .26s ease-out backwards}
   #events button:nth-child(2),#hours .row:nth-child(2){animation-delay:45ms}
   #events button:nth-child(n+3),#hours .row:nth-child(n+3){animation-delay:90ms}
   dialog[open],#status:not([hidden]),.folder,#week [aria-pressed=true]{animation:bloom .22s ease-out}
-  .flower{animation:spin 5s ease-out forwards}
-  .orb{animation:drift 4s ease-in-out forwards}
-  .orb+.orb{animation-delay:-3s}
+  .flower{animation:spin 96s linear infinite}
+  .orb{animation:drift 4s ease-in-out infinite alternate}
+  .orb+.orb{animation-duration:5s;animation-delay:-3s}
   .silk g{animation:flow 4s ease-in-out 1 alternate forwards}
   button,button svg{transition:transform .2s,background-color .2s,box-shadow .2s}
   button:active{transform:scale(.97)}
