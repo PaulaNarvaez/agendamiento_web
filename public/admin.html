@@ -1,8 +1,8 @@
 <!doctype html><html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=1">
-<title>Agenda privada · Camila Leiva</title><link rel="stylesheet" href="/admin.css?v=studio5">
-<script defer src="/admin.js?v=studio5"></script></head><body>
+<title>Agenda privada · Camila Leiva</title><link rel="stylesheet" href="/admin.css?v=roles1">
+<script defer src="/admin.js?v=roles1"></script></head><body>
 <header><a class="brand" href="/" aria-label="Terapia frecuencia amorosa, Camila Leiva, inicio"><img class="brand-emblem" src="/brand-emblem.png" width="64" height="64" alt="" decoding="async"><span class="brand-wordmark"><small class="brand-prefix">Terapia</small><strong>frecuencia amorosa</strong><span class="brand-professional">Ps. Camila Belén Leiva S.</span></span></a>
 <a id="home" href="/">Volver al sitio</a>
 <nav hidden id="tabs" aria-label="Panel profesional"><button id="appointments" aria-pressed="true">Agenda</button><button id="manage" aria-pressed="false">Horarios</button></nav>
@@ -18,9 +18,9 @@
 <label>Usuario<input id="user" autocomplete="username" autocapitalize="none" required></label>
 <label>Contraseña<input type="password" autocomplete="current-password" id="token" required><button id="reveal" type="button" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></label>
 <button class="primary">Ingresar</button>
-<button type="button" id="forgot">Olvidé mi contraseña</button></form>
+<button type="button" id="forgot">Activar cuenta u olvidé mi contraseña</button></form>
 <form id="recovery" hidden>
-<small>ACCESO PRIVADO</small><h1>Restablecer contraseña</h1>
+<small>ACCESO PRIVADO</small><h1>Crear o cambiar contraseña</h1>
 <p>Pídele a la creadora de la agenda tu código de un solo uso. Vence en 10 minutos.</p>
 <label>Usuario<input id="account" autocomplete="username" autocapitalize="none" required></label>
 <label>Código temporal<input id="code" autocomplete="one-time-code" autocapitalize="characters" maxlength="12" pattern="[a-fA-F0-9]{12}" required></label>
@@ -56,6 +56,9 @@
 <p id="noticeText"></p><div class="row"><button id="cancel" value="cancel">Volver</button><button class="primary" id="accept" value="ok">Aceptar</button></div>
 </form></dialog>
 <div id="desk" hidden>
+<div class="row" id="profile"><strong id="signedIn"></strong><button id="team" hidden>Usuarios</button></div>
+<section id="accounts" hidden><h2>Acceso al panel</h2><div id="members"></div>
+<p>La suspensión cierra el acceso y conserva las citas y las fichas.</p></section>
 <div class="day-card">
 <svg class="silk" viewBox="0 0 900 320" preserveAspectRatio="none" fill="none" aria-hidden="true">
 <defs><linearGradient id="thread"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".32" stop-color="#fff"/><stop offset=".63" stop-color="#b66389"/><stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#ba789f"/></linearGradient></defs>

@@ -110,3 +110,19 @@ test('cancelar verifica versión, hora y paciente y notifica por Google Calendar
   assert.equal((await send(request)).body.cancelled,true);
   assert.deepEqual(calls,[{path:'calendars/test/events/cita?sendUpdates=all',opts:{method:'DELETE',headers:{'If-Match':'v1'}}}]);
 });
+
+test('recepción solo gestiona citas y únicamente Paula administra cuentas',async t=>{
+  const pg={accounts:{valid:async()=>true,list:async()=>[]}};
+  const {admin}=setup(t,false,{pg,book:()=>({status:201})});
+  async function call(user,action){
+    const req=Readable.from([JSON.stringify({action})]);
+    req.headers={'x-admin-user':user,authorization:'Bearer '+'a'.repeat(64),'content-type':'application/json'};
+    req.method='POST';
+    return admin.handle(req,{});
+  }
+  for(const action of ['chart','save','hour','deleteHour','users','setEnabled'])
+    assert.equal((await call('m.celis',action)).status,403);
+  assert.equal((await call('m.celis','book')).status,201);
+  assert.equal((await call('c.leiva','users')).status,403);
+  assert.equal((await call('p.narvaez','users')).status,200);
+});

@@ -277,3 +277,7 @@ input:focus,textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 
 #manualBooking .row{flex-wrap:wrap;justify-content:space-between}
 #noticeText{overflow-wrap:anywhere}
 #cancelAppointment{color:#973344;border:1px solid #e7b9c0;background:white;margin:12px 0;padding:10px 16px}
+#profile{margin:12px 0;color:var(--rose);font-size:14px}
+#team,#members button{background:var(--lavender);padding:10px 16px}
+#members .row{padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#accounts{margin:12px 0}

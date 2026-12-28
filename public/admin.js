@@ -52,7 +52,7 @@ $('sessionView').onclick=()=>historyView(false);
 $('pastView').onclick=()=>historyView(true);
 $('booked').onclick=()=>tab(false);
 $('openSlots').onclick=$('closedSlots').onclick=()=>tab(true);
-let readOnly, token, selected, version, today, dirty=false, timer, currentDate;
+let reception=false, readOnly, token, selected, version, today, dirty=false, timer, currentDate;
 const stamp = start => new Date(start).toLocaleString('es-CL',{timeZone:'America/Santiago',dateStyle:'medium',timeStyle:'short'});
 let noticeTimer;
 function message(text) {
@@ -162,6 +162,29 @@ function node(tag,text) {
   element.textContent=text;
   return element;
 }
+const labels={administrador:'Administradora',psicologa:'Psicóloga',recepcionista:'Recepcionista'};
+function showAccounts(users) {
+  $('members').replaceChildren();
+  for(const {username,role,enabled} of users){
+    const row=node('div','');
+    row.className='row';
+    row.append(node('strong',username+' · '+labels[role]));
+    if(role!=='administrador'){
+      const button=node('button',enabled?'Suspender':'Reactivar');
+      button.onclick=run(async()=>{
+        if(!await popup('¿'+button.textContent+' el acceso de '+username+'?',button.textContent)) return;
+        showAccounts((await api('setEnabled',{target:username,enabled:!enabled})).users);
+      });
+      row.append(button);
+    }
+    $('members').append(row);
+  }
+  $('accounts').hidden=false;
+}
+$('team').onclick=run(async()=>{
+  if(!$('accounts').hidden) $('accounts').hidden=true;
+  else showAccounts((await api('users')).users);
+});
 $('login').onsubmit=run(async()=>{
   const password=$('token').value;
   const config=await api('login',{password});
@@ -175,6 +198,9 @@ $('login').onsubmit=run(async()=>{
   today=config.today;
   $('duration').textContent=config.duration+' min por sesión. Los cambios afectan solo esta fecha y no cancelan citas.';
   readOnly=config.readOnly;
+  reception=config.role==='recepcionista';
+  $('signedIn').textContent=$('user').value.trim()+' · '+(labels[config.role] || 'Agenda');
+  $('team').hidden=config.role!=='administrador';
   if(readOnly) {
     $('empty').textContent='Modo consulta. Las fichas y los cambios de horario se habilitarán al conectar el almacenamiento permanente.';
     $('duration').textContent=config.duration+' min por sesión · Solo lectura';
@@ -249,6 +275,15 @@ async function day(date) {
     if(readOnly) { $('events').append(node('p',button.textContent)); continue; }
     const hour=new Date(person.start).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'});
     button.replaceChildren(node('time',hour),node('strong',person.name),node('span',person.email),icon('right'));
+    if(reception) {
+      button.lastChild.remove();
+      if(person.etag && Date.parse(person.start)>Date.now()){
+        button.append(node('span','Cancelar cita'));
+        button.onclick=run(()=>cancelVisit(person));
+      } else button.disabled=true;
+      $('events').append(button);
+      continue;
+    }
     button.onclick=run(async()=>{
       if(!(await discard())) return;
       const chart=await api('chart',{id:person.id,email:person.email});
@@ -262,6 +297,10 @@ async function day(date) {
   }
   $('add').hidden=readOnly || date<today || Date.parse(date)>Date.parse(today)+89*86400000;
   $('newBooking').hidden=$('add').hidden;
+  if(reception) {
+    $('add').hidden=true;
+    $('duration').textContent='Selecciona Agenda para reservar una hora disponible.';
+  }
   $('bookingDate').textContent=date.split('-').reverse().join('/');
   $('bookingHour').replaceChildren(...free.map(hour=>new Option(hour,hour)));
   $('bookingHour').prepend(new Option('Selecciona una hora','',true,true));
@@ -333,9 +372,10 @@ function render(chart) {
     $('history').append(details);
   }
 }
-$('cancelAppointment').onclick=run(async()=>{
+$('cancelAppointment').onclick=run(()=>cancelVisit(selected));
+async function cancelVisit(person){
   if(dirty) return popup('Guarda los cambios de la ficha antes de cancelar la cita.');
-  const {id,email,name,start,etag}=selected;
+  const {id,email,name,start,etag}=person;
   if(!await popup('¿Cancelar la cita de '+name+' ('+email+') del '+stamp(start)+'? Google Calendar avisará al paciente. La ficha se conservará.', 'Sí, cancelar cita')) return;
   await api('cancel',{id,email,start,etag});
   $('chart').reset();
@@ -348,7 +388,7 @@ $('cancelAppointment').onclick=run(async()=>{
   }
   const free=Array.from($('bookingHour').options).some(option=>option.value===hour);
   await popup(free?'Cita cancelada. Las '+hour+' están disponibles para otro paciente.':'Cita cancelada. La hora aún no aparece libre. Revisa Disponibilidad y Google Calendar.');
-});
+}
 $('chart').onsubmit=run(async()=>{
   render(await api('save',{version,id:selected.id,email:selected.email,number:Number($('number').value),
     reason:$('reason').value,summary:$('summary').value,note:$('note').value}));

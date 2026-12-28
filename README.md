@@ -314,16 +314,22 @@ Elige una fecha en hora de Chile y abre una reserva individual de la web. Verifi
 
 Los cambios de disponibilidad se aplican a la fecha seleccionada en la web y no modifican eventos de Google ni la pauta semanal. Bloquear retira un inicio de la oferta pública. Para mover un horario, bloquea el original y habilita el nuevo. Las horas adicionales también se pueden ofrecer en días sin atención habitual.
 
-### Recuperación de la cuenta en Neon
+### Activación y recuperación de cuentas en Neon
 
-Con PostgreSQL, la primera conexión crea la cuenta `camila` usando el valor inicial de `ADMIN_TOKEN`. Los inicios de sesión posteriores usan el hash scrypt y la sal de Neon. Mantén la configuración inicial de Render. No vuelvas a configurar el servicio sin la base tras activar Neon, pues el modo anterior de consulta usa el token inicial. La clave de cifrado de las fichas es independiente.
+Con Neon, la cuenta anterior `camila` pasa a `c.leiva` y conserva su contraseña y fichas. En una instalación nueva solo esa cuenta toma el valor inicial de `ADMIN_TOKEN`. Las otras dos requieren activación individual. Mantén la conexión a Neon y la clave de cifrado.
 
-Cuando Camila te pida recuperar el acceso, verifica su identidad por un canal conocido. En SQL Editor de Neon, selecciona la base y la rama de producción de la agenda y ejecuta con la cuenta propietaria de la función
+- `p.narvaez` administra los accesos desde Usuarios y gestiona la agenda y las fichas.
+- `c.leiva` gestiona citas, horarios y fichas.
+- `m.celis` consulta disponibilidad y datos de contacto, agenda y cancela citas. No accede a las fichas ni modifica horarios.
+
+Para activar o recuperar una cuenta, verifica la identidad de la persona. En SQL Editor de Neon, selecciona la rama y base de producción y ejecuta solo la línea que corresponda con la cuenta propietaria de la función.
 
 ```sql
-SELECT public.codigo_agenda('camila');
+SELECT public.codigo_agenda('p.narvaez');
+SELECT public.codigo_agenda('m.celis');
+SELECT public.codigo_agenda('c.leiva');
 ```
 
-Entrega únicamente el resultado a Camila por un canal privado. Caduca en diez minutos, admite cinco intentos y se invalida al emitir otro. La consulta se ejecuta con privilegios del invocador. Restringe los permisos de la base y el acceso al proyecto a personas autorizadas. No hay una ruta web para emitir códigos.
+Entrega el código por un canal privado solo a su titular. Vence en diez minutos, admite cinco intentos y se invalida al emitir otro para esa cuenta. En /admin elige «Activar cuenta u olvidé mi contraseña», escribe el usuario, el código y dos veces la nueva contraseña. Esto invalida las sesiones de esa cuenta. Las contraseñas nunca se escriben en el editor SQL.
 
-En /admin, Camila elige «Olvidé mi contraseña», introduce su usuario, el código y dos veces su nueva contraseña de al menos 8 caracteres. Al guardarla se cierran las sesiones existentes. Los cambios de contraseña no modifican la clave de las fichas.
+Suspender un usuario invalida su sesión en el servidor y los códigos pendientes. Reactivarlo conserva su contraseña. Los roles se definen en accounts.js.

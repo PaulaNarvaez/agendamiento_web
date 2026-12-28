@@ -1,3 +1,4 @@
+import { roleFor } from './accounts.js';
 import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from 'node:crypto';
 import { listSessions, getSession, cancelSession } from './reservations.js';
 import { localDate, validDate, slotsFor, zone } from './scheduling.js';
@@ -52,6 +53,7 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
     if (action==='recoveryStatus') return ok({enabled:Boolean(pg?.accounts)});
     if (pg?.accounts) {
       const account=pg.accounts;
+      const role=roleFor(username);
       if (action==='login' || action==='reset') {
         const now=Date.now();
         for(const [ip,entry] of limits) if(entry.until<=now) limits.delete(ip);
@@ -69,12 +71,20 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
           const session=await account.login(username,input.password);
           if(!session) return fail(401,'Usuario o contraseña incorrectos.');
           limits.delete(address);
-          return ok({...config,session});
+          return ok({...config,session,role});
         } finally { hashing=false; }
       }
       const session=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
       if(action==='logout') { account.logout(session); return ok({}); }
       if(!await account.valid(username,session)) return fail(401,'La sesión expiró. Vuelve a ingresar.');
+      if (!role) return fail(403,'Acceso denegado.');
+      if (action==='users' || action==='setEnabled') {
+        if (role!=='administrador') return fail(403,'Solo administración puede gestionar cuentas.');
+        if (action==='setEnabled' && !await account.setEnabled(input.target,enabled)) return invalid();
+        return ok({users:await account.list()});
+      }
+      if (role==='recepcionista' && !['day','book','cancel'].includes(action))
+        return fail(403,'Recepción solo puede gestionar citas.');
     } else {
       if(action==='reset') return fail(503,'La recuperación se habilitará al conectar Neon.');
       const supplied=action==='login' && typeof input.password==='string' ? 'Bearer '+input.password : req.headers.authorization;
