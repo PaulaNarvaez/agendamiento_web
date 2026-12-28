@@ -267,3 +267,13 @@ input:focus,textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 
   .load-ring g{animation:orbitDots 1.25s linear infinite}
   .load-ring path{animation:pulseStar .75s ease-in-out infinite alternate}
 }
+
+#newBooking{width:100%;margin:14px 0;justify-content:center}
+#manualBooking{padding:16px;border:1px solid var(--line);border-radius:18px;background:#fffaf8;margin:12px 0}
+#manualBooking h3{margin:0 0 6px}
+#manualBooking select{display:block;width:100%;margin-top:7px;padding:12px;border:1px solid var(--line);border-radius:14px;background:white;font-size:16px;color:inherit}
+#manualBooking .approval{display:flex;gap:10px;line-height:1.5}
+#bookingConsent{width:18px;height:18px;flex:none;margin:2px 0;accent-color:var(--rose)}
+#manualBooking .row{flex-wrap:wrap;justify-content:space-between}
+#noticeText{overflow-wrap:anywhere}
+#cancelAppointment{color:#973344;border:1px solid #e7b9c0;background:white;margin:12px 0;padding:10px 16px}

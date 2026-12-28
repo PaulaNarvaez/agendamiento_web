@@ -70,7 +70,18 @@
 </div>
 <div id="week" aria-label="Días de la semana"></div></div>
 <div id="panels"><section>
-<div id="schedule"><h2>Citas del día <span id="count"></span></h2><div id="events"></div></div>
+<div id="schedule"><h2>Citas del día <span id="count"></span></h2><button class="primary" id="newBooking" hidden>+ Agendar paciente</button>
+<form id="manualBooking" hidden autocomplete="off">
+  <h3>Agendar paciente</h3>
+  <strong id="bookingDate"></strong>
+  <label>Hora de Chile<select id="bookingHour" required></select></label>
+  <label>Nombre y apellido<input id="bookingName" minlength="2" maxlength="100" required></label>
+  <label>Correo del paciente<input type="email" id="bookingEmail" maxlength="254" required></label>
+  <p>Google Calendar enviará la invitación con el enlace de Meet a este correo.</p>
+  <label class="approval"><input type="checkbox" id="bookingConsent" required>El paciente autorizó el uso de sus datos para agendar esta cita.</label>
+  <div class="row"><button type="button" id="cancelBooking">Cancelar</button><button class="primary">Revisar cita</button></div>
+</form>
+<div id="events"></div></div>
 <div id="availability" hidden><h2>Disponibilidad</h2><p id="duration"></p>
 <div id="hours"></div>
 <form class="row" id="add"><input aria-label="Hora adicional" type="time" id="time" required><button>Habilitar</button></form></div>
@@ -79,6 +90,7 @@
 <div id="empty"><div class="folder"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 38V11q0-3 3-3h10l5 6h15q3 0 3 3v21q0 3-3 3H9q-3 0-3-3Z"/><path d="M19 27h10m-5-5v10"/></svg></div><h2>Ficha del paciente</h2><p>Selecciona una cita para consultar el historial o registrar una sesión.</p></div>
 <form id="chart" hidden autocomplete="off">
 <div class="identity"><div id="initials" aria-hidden="true"></div><div><h1 id="name"></h1><p id="contact"></p></div></div>
+<button type="button" id="cancelAppointment" hidden>Cancelar cita</button>
 <div id="views"><button type="button" id="sessionView" aria-pressed="true">Sesión</button><button type="button" id="pastView" aria-pressed="false">Historial</button></div>
 <div id="editor">
 <label>Motivo de consulta<textarea id="reason" maxlength="10000"></textarea></label>

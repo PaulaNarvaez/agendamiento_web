@@ -39,7 +39,16 @@ if (ADMIN_DB) {
   db = new DatabaseSync(ADMIN_DB);
 }
 const admin = createAdmin({db,pg,key:Buffer.from(ADMIN_KEY || '', 'hex'),token:ADMIN_TOKEN,schedule,duration,google,
-  calendar:live && process.env.GOOGLE_CALENDAR_ID,available,enqueue,json});
+  calendar:live && process.env.GOOGLE_CALENDAR_ID,available,enqueue,json,book});
+async function book(input,res) {
+  if (!input || !validateBooking(input) || input.date < localDate() || Date.parse(input.date) > Date.now() + 90 * 86400000) return json(res, 400, { error: 'Revisa tu nombre, correo y el horario seleccionado.' });
+  return await enqueue(async () => {
+    const slot = (await available(input.date)).find(s => s.hour === input.hour);
+    if (!slot) return json(res, 409, { error: 'Este horario ya no está disponible. Elige otro.' });
+    const { onlineUrl } = await reserveWithMeet(google, process.env.GOOGLE_CALENDAR_ID, input, slot);
+    return json(res, 201, { booked: true, start: slot.start, onlineUrl, message: 'Tu reserva está registrada. Google Calendar enviará una invitación con tu enlace exclusivo de Google Meet.' });
+  });
+}
 async function available(date, hours) {
   hours ??= (await admin.plan(date)).filter(s=>s.enabled).map(s=>s.hour);
   const candidates = slotsFor(date, hours, duration);
@@ -89,13 +98,7 @@ const server = http.createServer(async (req, res) => {
       for await (const chunk of req) { body += chunk; if (body.length > 4096) return json(res, 413, { error: 'Solicitud demasiado grande.' }); }
       let input;
       try { input = JSON.parse(body); } catch { return json(res, 400, { error: 'Solicitud no válida.' }); }
-      if (!input || !validateBooking(input) || input.date < localDate() || Date.parse(input.date) > Date.now() + 90 * 86400000) return json(res, 400, { error: 'Revisa tu nombre, correo y el horario seleccionado.' });
-      return await enqueue(async () => {
-        const slot = (await available(input.date)).find(s => s.hour === input.hour);
-        if (!slot) return json(res, 409, { error: 'Este horario ya no está disponible. Elige otro.' });
-        const { onlineUrl } = await reserveWithMeet(google, process.env.GOOGLE_CALENDAR_ID, input, slot);
-        return json(res, 201, { booked: true, start: slot.start, onlineUrl, message: 'Tu reserva está registrada. Google Calendar enviará una invitación con tu enlace exclusivo de Google Meet.' });
-      });
+      return await book(input,res);
 
     }
     if (req.method === 'GET' && ['/api/portrait', '/camila.jpg'].includes(url.pathname)) {

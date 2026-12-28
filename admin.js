@@ -1,5 +1,5 @@
 import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from 'node:crypto';
-import { listSessions, getSession } from './reservations.js';
+import { listSessions, getSession, cancelSession } from './reservations.js';
 import { localDate, validDate, slotsFor, zone } from './scheduling.js';
 
 const clock = new Intl.DateTimeFormat('en-GB', {timeZone:zone,hour:'2-digit',minute:'2-digit'});
@@ -7,10 +7,10 @@ function patient(event) {
   const guests = event.attendees?.filter(a => !a.organizer && !a.resource);
   if (guests?.length !== 1 || !guests[0].email) return null;
   const email = guests[0].email.trim().toLowerCase();
-  return {email, name: guests[0].displayName || email, id:event.id, start:event.start.dateTime};
+  return {email, name: guests[0].displayName || email, id:event.id, etag:event.etag, start:event.start.dateTime};
 }
 
-export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,available,enqueue,json}) {
+export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,available,enqueue,json,book}) {
   db?.exec(`CREATE TABLE IF NOT EXISTS hours(date TEXT, hour TEXT, enabled INTEGER, PRIMARY KEY(date,hour));
     CREATE TABLE IF NOT EXISTS charts(id BLOB PRIMARY KEY, data BLOB)`);
   if (db) {
@@ -84,6 +84,31 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
       if(action==='login') return ok(config);
     }
     if (!db && !pg && action !== 'day') return fail(403,'Agenda en modo consulta.');
+    if (action === 'cancel') {
+      if (typeof id !== 'string' || !input.etag || !input.start || !input.email) return invalid();
+      return enqueue(async () => {
+        try {
+          const event = await getSession(google,calendar,id);
+          const person = patient(event);
+          if (!person || person.email !== input.email || person.etag !== input.etag ||
+              Date.parse(person.start) !== Date.parse(input.start) || !(Date.parse(person.start) > Date.now()))
+            return fail(409,'La cita cambió o ya comenzó. Actualiza la agenda antes de continuar.');
+          await cancelSession(google,calendar,event);
+          return ok({cancelled:true});
+        } catch {
+          return fail(503,'No se pudo confirmar la cancelación. Revisa Google Calendar antes de volver a intentarlo.');
+        }
+      });
+    }
+    if (action === 'book') {
+      const {name,email,consent} = input;
+      try {
+        return await book({name,email,date,hour,consent,mode:'online'},res);
+      } catch (error) {
+        if (error.reservationNeedsReview) return ok({review:true});
+        return fail(503,'No se pudo confirmar la cita. Revisa Google Calendar antes de volver a agendar.');
+      }
+    }
     if (action === 'day' || action === 'hour' || action === 'deleteHour') {
       if (typeof date !== 'string' || !validDate(date)) return invalid();
       if (action === 'day') {

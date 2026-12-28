@@ -68,6 +68,7 @@ function popup(text,confirmLabel) {
   $('noticeText').textContent=text;
   $('accept').textContent=confirmLabel || 'Entendido';
   $('cancel').hidden=!confirmLabel;
+  $('cancel').textContent=confirmLabel==='Sí, cancelar cita'?'Conservar cita':'Volver';
   dialog.returnValue='';
   dialog.showModal();
   return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='ok'),{once:true}));
@@ -106,6 +107,7 @@ function week(date) {
 function lock() {
   if(token) api('logout').catch(()=>{});
   token = '';
+  $('manualBooking').reset();
   $('chart').reset();
   $('desk').remove();
   location.replace('/admin');
@@ -179,9 +181,42 @@ $('login').onsubmit=run(async()=>{
   }
   await day(today);
 });
+const bookingForm=$('manualBooking');
+function closeBooking() {
+  bookingForm.reset();
+  bookingForm.hidden=true;
+  $('newBooking').hidden=false;
+}
+$('cancelBooking').onclick=closeBooking;
+$('newBooking').onclick=async()=>{
+  if($('bookingHour').options.length<2) {
+    await popup('No hay horas libres. Elige otro día o habilita una hora en Disponibilidad.');
+    return;
+  }
+  if(!(await discard())) return;
+  dirty=false;
+  $('chart').hidden=true;
+  $('empty').hidden=false;
+  $('newBooking').hidden=true;
+  bookingForm.hidden=false;
+  $('bookingHour').focus();
+};
+bookingForm.onsubmit=run(async()=>{
+  const date=currentDate, hour=$('bookingHour').value;
+  const name=$('bookingName').value.trim(), email=$('bookingEmail').value.trim();
+  const consent=$('bookingConsent').checked;
+  if(name.length<2) return popup('Revisa el nombre del paciente.');
+  if(!await popup('¿Agendar a '+name+' el '+$('bookingDate').textContent+' a las '+hour+' y enviar la invitación a '+email+'?', 'Agendar y enviar')) return;
+  const result=await api('book',{date,hour,name,email,consent});
+  closeBooking();
+  await popup(result.review?'Cita registrada. Revisa la invitación en Google Calendar antes de reenviarla. No vuelvas a reservar.':'Cita registrada para las '+hour+'. Google Calendar enviará la invitación.');
+  await day(date);
+});
 async function day(date) {
   if(!date || !(await discard())){ $('date').value=currentDate; return; }
   currentDate=$('date').value=date;
+  closeBooking();
+  $('newBooking').hidden=true;
   week(date);
   $('count').textContent='…';
   for(const value of document.querySelectorAll('#stats b')) value.textContent='–';
@@ -217,6 +252,7 @@ async function day(date) {
     button.onclick=run(async()=>{
       if(!(await discard())) return;
       const chart=await api('chart',{id:person.id,email:person.email});
+      if(!bookingForm.hidden) closeBooking();
       selected=person;
       for(const item of $('events').children) item.setAttribute('aria-pressed',item===button);
       render(chart);
@@ -225,6 +261,10 @@ async function day(date) {
     $('events').append(button);
   }
   $('add').hidden=readOnly || date<today || Date.parse(date)>Date.parse(today)+89*86400000;
+  $('newBooking').hidden=$('add').hidden;
+  $('bookingDate').textContent=date.split('-').reverse().join('/');
+  $('bookingHour').replaceChildren(...free.map(hour=>new Option(hour,hour)));
+  $('bookingHour').prepend(new Option('Selecciona una hora','',true,true));
   for(const {hour,enabled,extra} of hours) {
     const row=node('div','');
     row.append(icon('clock'),node('time',hour));
@@ -278,6 +318,7 @@ function render(chart) {
   $('initials').textContent=selected.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase();
   $('name').textContent=selected.name;
   $('contact').textContent=selected.email;
+  $('cancelAppointment').hidden=readOnly || !selected.etag || !(Date.parse(selected.start)>Date.now());
   $('appointment').replaceChildren(icon('calendar'),stamp(selected.start));
   const session=chart.sessions.find(s=>s.id===selected.id);
   $('number').value=session?.number ?? (chart.sessions.at(-1)?.number || 0)+1;
@@ -292,6 +333,22 @@ function render(chart) {
     $('history').append(details);
   }
 }
+$('cancelAppointment').onclick=run(async()=>{
+  if(dirty) return popup('Guarda los cambios de la ficha antes de cancelar la cita.');
+  const {id,email,name,start,etag}=selected;
+  if(!await popup('¿Cancelar la cita de '+name+' ('+email+') del '+stamp(start)+'? Google Calendar avisará al paciente. La ficha se conservará.', 'Sí, cancelar cita')) return;
+  await api('cancel',{id,email,start,etag});
+  $('chart').reset();
+  selected=null;
+  const hour=new Date(start).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'});
+  try {
+    await day(currentDate);
+  } catch {
+    return popup('Cita cancelada. Actualiza la agenda para comprobar la disponibilidad.');
+  }
+  const free=Array.from($('bookingHour').options).some(option=>option.value===hour);
+  await popup(free?'Cita cancelada. Las '+hour+' están disponibles para otro paciente.':'Cita cancelada. La hora aún no aparece libre. Revisa Disponibilidad y Google Calendar.');
+});
 $('chart').onsubmit=run(async()=>{
   render(await api('save',{version,id:selected.id,email:selected.email,number:Number($('number').value),
     reason:$('reason').value,summary:$('summary').value,note:$('note').value}));

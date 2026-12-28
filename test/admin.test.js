@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { createAdmin } from '../admin.js';
 import { localDate } from '../scheduling.js';
 
-function setup(t,readonly=false) {
+function setup(t,readonly=false,overrides={}) {
   const db = new DatabaseSync(':memory:');
   t.after(()=>db.close());
   const token = randomBytes(32).toString('hex');
@@ -18,7 +18,7 @@ function setup(t,readonly=false) {
   });
   const options = {db,token,key:randomBytes(32),schedule:{},duration:55,google,calendar:'test',
     available:async(date,[hour])=>hour==='12:00'?[]:[{hour}],enqueue:fn=>fn(),
-    json:(_,status,body)=>({status,body})};
+    json:(_,status,body)=>({status,body}), ...overrides};
   const admin = createAdmin(readonly ? {...options,db:undefined} : options);
   function send(input,secret=token) {
     const req = Readable.from([JSON.stringify({email,...input})]);
@@ -82,4 +82,31 @@ test('eliminar horas extra habilitadas y bloqueadas conserva la pauta, citas y o
   db.prepare('INSERT INTO hours VALUES(?,?,1)').run(date,'12:00');
   assert.equal((await send({...remove,hour:'12:00'})).status,409);
   assert.equal((await admin.plan(date)).length,2);
+});
+
+test('solo una sesión profesional con escritura puede agendar y cancelar',async t=>{
+  const {send}=setup(t,false,{book:input=>input});
+  const view=setup(t,true);
+  for(const action of ['book','cancel']){
+    assert.equal((await send({action},'incorrecto')).status,401);
+    assert.equal((await view.send({action})).status,403);
+  }
+  assert.deepEqual(await send({action:'book',name:'Paciente',date:localDate(),hour:'11:00',consent:true}),
+    {name:'Paciente',date:localDate(),hour:'11:00',consent:true,email:'persona@example.org',mode:'online'});
+});
+
+test('cancelar verifica versión, hora y paciente y notifica por Google Calendar',async t=>{
+  const start=new Date(Date.now()+86400000).toISOString();
+  const request={action:'cancel',id:'cita',start,etag:'v1'};
+  const calls=[];
+  const {send}=setup(t,false,{google:async(path,opts)=>{
+    if(opts?.method==='DELETE') return calls.push({path,opts});
+    return {id:'cita',etag:'v1',summary:'Sesión online · Camila Leiva, psicóloga',start:{dateTime:start},
+      end:{dateTime:new Date(Date.parse(start)+3600000).toISOString()},attendees:[{email:'persona@example.org'}]};
+  }});
+  for(const change of [{etag:'v2'},{email:'otro@example.org'},{start:'2020-01-01'}])
+    assert.equal((await send({...request,...change})).status,409);
+  assert.equal(calls.length,0);
+  assert.equal((await send(request)).body.cancelled,true);
+  assert.deepEqual(calls,[{path:'calendars/test/events/cita?sendUpdates=all',opts:{method:'DELETE',headers:{'If-Match':'v1'}}}]);
 });
