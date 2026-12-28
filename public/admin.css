@@ -277,9 +277,6 @@ input:focus,textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 
 #manualBooking .row{flex-wrap:wrap;justify-content:space-between}
 #noticeText{overflow-wrap:anywhere}
 #cancelAppointment{color:#973344;border:1px solid #e7b9c0;background:white;margin:12px 0;padding:10px 16px}
-#members button{background:var(--lavender);padding:10px 16px}
-#members .row{padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
-#accounts{margin:12px 0}
 
 #profile{position:relative;z-index:5;padding:0;margin:0;border:0}
 #profile summary{display:flex;align-items:center;gap:11px;padding:6px 15px 6px 6px;background:white;border:1px solid var(--line);border-radius:36px;cursor:pointer;box-shadow:0 4px 14px #69244308}
@@ -300,4 +297,44 @@ input:focus,textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 
   header:has(#profile:not([hidden])) .brand-wordmark{display:none}
   #profile summary{gap:8px}
   #avatar{width:37px;height:37px}
+}
+
+/* Equipo y accesos */
+#accounts{margin:12px 0 24px;padding:clamp(16px,2.6vw,32px);background:linear-gradient(135deg,#fff,#fff9fb)}
+.team-title,#teamNote,.member-state,.own-account,.member-avatar{display:flex;align-items:center}
+.team-title{justify-content:space-between;margin-bottom:22px}
+.team-title small{font-size:10px;letter-spacing:2px}
+#teamTitle{margin:4px 0 0;font:normal clamp(25px,3vw,34px)/1.15 Georgia;letter-spacing:-1px}
+#closeTeam{padding:10px;border:1px solid var(--line);background:white;color:var(--rose)}
+#closeTeam:hover{background:var(--lavender)}
+#members{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#members article{--tone:#843f66;--wash:#f8ddea;display:grid;grid-template-rows:auto auto 1fr auto;position:relative;isolation:isolate;padding:22px;border:1px solid var(--line);border-radius:21px;overflow:hidden;background:white;box-shadow:0 5px 14px #61334708}
+#members [data-role=psicologa]{--tone:#655190;--wash:#e9e1fa}
+#members [data-role=recepcionista]{--tone:#306963;--wash:#d7eee8}
+#members article:before{content:"";position:absolute;inset:0 0 auto;height:78px;background:repeating-radial-gradient(ellipse at 94% 190%,transparent 0 9px,#ffffff80 10px 11px,transparent 12px 17px),linear-gradient(120deg,var(--wash),#fff9,var(--wash)),var(--wash);z-index:-1}
+.member-avatar{margin-top:16px;width:65px;height:65px;border:4px solid white;border-radius:50%;background:var(--tone);color:white;font:600 19px Arial;letter-spacing:1px;justify-content:center;box-shadow:0 4px 10px #35132a14}
+.member-state{position:absolute;right:17px;top:18px;background:#fffffff5;color:#246753;gap:7px;padding:5px 11px;border-radius:30px;font:600 12px/1.45 Arial}
+.member-state:before{content:"";width:7px;height:7px;border-radius:50%;background:#389577}
+[data-enabled=false] .member-state{color:#96462b}
+[data-enabled=false] .member-state:before{background:#c4653b}
+.member-id h3{font:600 19px/1.3 Arial;letter-spacing:-.55px;margin:11px 0 0}
+.member-id span,.member-access span,#teamNote{font:13px/1.5 Arial;color:#715e6c}
+.member-access{display:grid;align-content:start;justify-items:start;gap:8px;margin:16px 0 20px}
+.member-access strong{font:600 13px/1.4 Arial;background:color-mix(in srgb,var(--wash) 60%,white);color:var(--tone);padding:4px 10px;border-radius:8px}
+#members button,.own-account{gap:8px;justify-content:center;font:600 13px Arial;color:var(--rose);min-height:42px;border-radius:13px;border:1px solid var(--line)}
+#members button:hover{background:#fff4f6;border-color:#d89daf}
+#members [data-enabled=false] button{background:#276953;color:white}
+.own-account{background:#fbf6f9;border-color:transparent}
+#members svg,#teamNote svg{width:16px;height:16px;flex:none}
+#teamNote{gap:8px;margin:19px 0 0}
+@media(max-width:900px){
+  #members{grid-template-columns:1fr;gap:12px}
+  #members article{grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;gap:12px;padding:16px}
+  #members article:before{height:5px;background:var(--wash)}
+  .member-avatar{width:44px;height:44px;border:0;font-size:14px;margin:0}
+  .member-id h3{font-size:16px;margin:0}
+  .member-access,#members button,.own-account{grid-column:1/-1;margin:0}
+  .member-state{top:73px;right:14px;padding:4px 6px}
+  .member-access strong{max-width:calc(100% - 100px)}
+  #teamNote{align-items:flex-start}
 }

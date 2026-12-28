@@ -3,6 +3,7 @@ import { createHmac, createCipheriv, createDecipheriv, randomBytes, timingSafeEq
 import { listSessions, getSession, cancelSession } from './reservations.js';
 import { localDate, validDate, slotsFor, zone } from './scheduling.js';
 
+const names = {'p.narvaez':'Paula Narváez','c.leiva':'Camila Leiva','m.celis':'Mauricio Celis'};
 const clock = new Intl.DateTimeFormat('en-GB', {timeZone:zone,hour:'2-digit',minute:'2-digit'});
 function patient(event) {
   const guests = event.attendees?.filter(a => !a.organizer && !a.resource);
@@ -71,8 +72,7 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
           const session=await account.login(username,input.password);
           if(!session) return fail(401,'Usuario o contraseña incorrectos.');
           limits.delete(address);
-          const displayName = {'p.narvaez':'Paula Narváez','c.leiva':'Camila Leiva','m.celis':'Mauricio Celis'}[username];
-          return ok({...config,session,role,displayName});
+          return ok({...config,session,role,displayName:names[username]});
         } finally { hashing=false; }
       }
       const session=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
@@ -82,7 +82,7 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
       if (action==='users' || action==='setEnabled') {
         if (role!=='administrador') return fail(403,'Solo administración puede gestionar cuentas.');
         if (action==='setEnabled' && !await account.setEnabled(input.target,enabled)) return invalid();
-        return ok({users:await account.list()});
+        return ok({users:(await account.list()).map(user=>({...user,displayName:names[user.username]}))});
       }
       if (role==='recepcionista' && !['day','book','cancel'].includes(action))
         return fail(403,'Recepción solo puede gestionar citas.');

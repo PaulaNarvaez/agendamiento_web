@@ -176,28 +176,70 @@ function node(tag,text) {
   return element;
 }
 const labels={administrador:'Administradora',psicologa:'Psicóloga',recepcionista:'Recepcionista'};
-function showAccounts(users) {
-  $('members').replaceChildren();
-  for(const {username,role,enabled} of users){
-    const row=node('div','');
-    row.className='row';
-    row.append(node('strong',username+' · '+labels[role]));
-    if(role!=='administrador'){
-      const button=node('button',enabled?'Suspender':'Reactivar');
+const permissions={
+  administrador:'Usuarios, agenda y fichas clínicas',
+  psicologa:'Citas, horarios y fichas clínicas',
+  recepcionista:'Consulta, reserva y cancelación de citas'
+};
+function showAccounts(users,changed){
+  const members=$('members');
+  members.replaceChildren();
+  const self=$('handle').textContent.slice(1);
+  const ordered=[...users].sort((a,b)=>Number(b.username===self)-Number(a.username===self));
+  for(const {username,displayName,role,enabled} of ordered){
+    const name=displayName || username;
+    const card=node('article','');
+    card.dataset.role=role;
+    card.dataset.enabled=String(enabled);
+    const avatar=node('span',name.split(/[. ]+/).slice(0,2).map(part=>part[0]).join('').toUpperCase());
+    avatar.className='member-avatar';
+    avatar.setAttribute('aria-hidden','true');
+    const state=node('span',enabled?'Activo':'Suspendido');
+    state.className='member-state';
+    const identity=node('div','');
+    identity.className='member-id';
+    identity.append(node('h3',name),node('span','@'+username));
+    const access=node('div','');
+    access.className='member-access';
+    access.append(node('strong',labels[role]),node('span',permissions[role]));
+    card.append(avatar,state,identity,access);
+    if(role==='administrador'){
+      const own=node('span','Tu cuenta');
+      own.className='own-account';
+      own.prepend(icon('shield'));
+      card.append(own);
+    } else {
+      const action=enabled?'Suspender':'Reactivar';
+      const button=node('button',action+' acceso');
+      button.prepend(icon(enabled?'stop':'check'));
+      button.setAttribute('aria-label',action+' acceso de '+name);
       button.onclick=run(async()=>{
-        if(!await popup('¿'+button.textContent+' el acceso de '+username+'?',button.textContent)) return;
-        showAccounts((await api('setEnabled',{target:username,enabled:!enabled})).users);
+        const detail=enabled?' Se cerrará su acceso al panel y se conservarán las citas y fichas.':' Recuperará los permisos de su rol.';
+        if(!await popup('¿'+action+' el acceso de '+name+'?'+detail,action)) return;
+        const result=await api('setEnabled',{target:username,enabled:!enabled});
+        showAccounts(result.users,username);
+        message('Acceso de '+name+(enabled?' suspendido.':' reactivado.'));
       });
-      row.append(button);
+      card.append(button);
+      if(changed===username) requestAnimationFrame(()=>button.focus({preventScroll:true}));
     }
-    $('members').append(row);
+    members.append(card);
   }
   $('accounts').hidden=false;
+  $('team').setAttribute('aria-expanded','true');
 }
+function closeTeam(){
+  $('accounts').hidden=true;
+  $('team').setAttribute('aria-expanded','false');
+  profile.querySelector('summary').focus();
+}
+$('teamNote').prepend(icon('lock'));
+$('closeTeam').onclick=closeTeam;
 $('team').prepend(icon('user'));
 $('team').onclick=run(async()=>{
-  if(!$('accounts').hidden) $('accounts').hidden=true;
-  else showAccounts((await api('users')).users);
+  if(!$('accounts').hidden) return closeTeam();
+  showAccounts((await api('users')).users);
+  requestAnimationFrame(()=>$('closeTeam').focus({preventScroll:true}));
 });
 $('login').onsubmit=run(async()=>{
   const password=$('token').value;
