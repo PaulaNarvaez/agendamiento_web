@@ -62,7 +62,7 @@ let bookingQueue = Promise.resolve();
 const rates = new Map();
 function json(res, status, body) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); }
 const root = fileURLToPath(new URL('./public/', import.meta.url));
-const assets = { '/admin':['admin.html','text/html'], '/admin.js':['admin.js','text/javascript'], '/admin.css':['admin.css','text/css'], '/': ['index.html','text/html'], '/styles.css': ['styles.css','text/css'], '/app.js': ['app.js','text/javascript'], '/sculpture.svg': ['sculpture.svg', 'image/svg+xml'], '/brand-emblem.png': ['brand-emblem.png', 'image/png'], '/brand-logo.svg': ['brand-logo.svg', 'image/svg+xml'] };
+const assets = { '/favicon.ico':['favicon.ico','image/x-icon'], '/admin':['admin.html','text/html'], '/admin.js':['admin.js','text/javascript'], '/admin.css':['admin.css','text/css'], '/': ['index.html','text/html'], '/styles.css': ['styles.css','text/css'], '/app.js': ['app.js','text/javascript'], '/sculpture.svg': ['sculpture.svg', 'image/svg+xml'], '/brand-emblem.png': ['brand-emblem.png', 'image/png'], '/brand-logo.svg': ['brand-logo.svg', 'image/svg+xml'] };
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
