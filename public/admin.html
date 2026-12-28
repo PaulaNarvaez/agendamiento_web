@@ -1,12 +1,23 @@
 <!doctype html><html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=1">
-<title>Agenda privada · Camila Leiva</title><link rel="stylesheet" href="/admin.css?v=roles1">
-<script defer src="/admin.js?v=roles1"></script></head><body>
+<title>Agenda privada · Camila Leiva</title><link rel="stylesheet" href="/admin.css?v=perfil2">
+<script defer src="/admin.js?v=perfil2"></script></head><body>
 <header><a class="brand" href="/" aria-label="Terapia frecuencia amorosa, Camila Leiva, inicio"><img class="brand-emblem" src="/brand-emblem.png" width="64" height="64" alt="" decoding="async"><span class="brand-wordmark"><small class="brand-prefix">Terapia</small><strong>frecuencia amorosa</strong><span class="brand-professional">Ps. Camila Belén Leiva S.</span></span></a>
 <a id="home" href="/">Volver al sitio</a>
 <nav hidden id="tabs" aria-label="Panel profesional"><button id="appointments" aria-pressed="true">Agenda</button><button id="manage" aria-pressed="false">Horarios</button></nav>
-<button id="exit" hidden>Salir <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg></button></header>
+<details id="profile" hidden>
+  <summary>
+    <span id="avatar" aria-hidden="true"></span>
+    <span class="profile-copy"><strong id="signedIn"></strong><span id="roleLabel"></span></span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </summary>
+  <div class="profile-menu">
+    <span id="handle"></span>
+    <button id="team" hidden aria-controls="accounts">Usuarios</button>
+    <button id="exit">Cerrar sesión <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg></button>
+  </div>
+</details></header>
 <main>
 <div id="access">
 <aside aria-hidden="true"><i class="orb"></i><i class="orb"></i>
@@ -56,7 +67,7 @@
 <p id="noticeText"></p><div class="row"><button id="cancel" value="cancel">Volver</button><button class="primary" id="accept" value="ok">Aceptar</button></div>
 </form></dialog>
 <div id="desk" hidden>
-<div class="row" id="profile"><strong id="signedIn"></strong><button id="team" hidden>Usuarios</button></div>
+
 <section id="accounts" hidden><h2>Acceso al panel</h2><div id="members"></div>
 <p>La suspensión cierra el acceso y conserva las citas y las fichas.</p></section>
 <div class="day-card">

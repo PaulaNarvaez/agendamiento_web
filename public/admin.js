@@ -119,6 +119,19 @@ function resetTimer() {
 for (const event of ['keydown','pointerdown']) document.addEventListener(event,resetTimer);
 window.addEventListener('pageshow',e=>{if(e.persisted) lock()});
 window.addEventListener('beforeunload',e=>{if(token && dirty) e.preventDefault()});
+const profile=$('profile');
+document.addEventListener('click',event=>{
+  if(!profile.contains(event.target) || event.target.closest('button')) profile.open=false;
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && profile.open){
+    profile.open=false;
+    profile.querySelector('summary').focus();
+  }
+});
+profile.addEventListener('focusout',event=>{
+  if(event.relatedTarget && !profile.contains(event.relatedTarget)) profile.open=false;
+});
 $('exit').onclick = async () => {if(await discard()) lock()};
 $('chart').oninput = () => dirty=true;
 function discard(){return !dirty || popup('¿Descartar los cambios sin guardar?','Descartar')}
@@ -147,13 +160,13 @@ async function api(action,fields={}) {
 function run(task) {
   return async event => {
     event.preventDefault();
-    $('recovery').inert=$('desk').inert=$('login').inert=true;
+    profile.inert=$('recovery').inert=$('desk').inert=$('login').inert=true;
     message('');
     try { await task(); }
     catch(error){ await popup(error.message || 'No se pudo conectar.'); }
     finally {
       stopLoading();
-      $('recovery').inert=$('desk').inert=$('login').inert=false;
+      profile.inert=$('recovery').inert=$('desk').inert=$('login').inert=false;
     }
   };
 }
@@ -181,6 +194,7 @@ function showAccounts(users) {
   }
   $('accounts').hidden=false;
 }
+$('team').prepend(icon('user'));
 $('team').onclick=run(async()=>{
   if(!$('accounts').hidden) $('accounts').hidden=true;
   else showAccounts((await api('users')).users);
@@ -193,13 +207,18 @@ $('login').onsubmit=run(async()=>{
   $('access').hidden=$('home').hidden=true;
   $('tabs').hidden=false;
   $('login').hidden=true;
-  $('desk').hidden=$('exit').hidden=false;
+  $('desk').hidden=$('profile').hidden=false;
   resetTimer();
   today=config.today;
   $('duration').textContent=config.duration+' min por sesión. Los cambios afectan solo esta fecha y no cancelan citas.';
   readOnly=config.readOnly;
   reception=config.role==='recepcionista';
-  $('signedIn').textContent=$('user').value.trim()+' · '+(labels[config.role] || 'Agenda');
+  const username=$('user').value.trim().toLowerCase();
+  const name=config.displayName || username;
+  $('signedIn').textContent=name;
+  $('avatar').textContent=name.split(/[. ]+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
+  $('roleLabel').textContent=labels[config.role] || 'Agenda';
+  $('handle').textContent='@'+username;
   $('team').hidden=config.role!=='administrador';
   if(readOnly) {
     $('empty').textContent='Modo consulta. Las fichas y los cambios de horario se habilitarán al conectar el almacenamiento permanente.';

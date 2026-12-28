@@ -71,7 +71,8 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
           const session=await account.login(username,input.password);
           if(!session) return fail(401,'Usuario o contraseña incorrectos.');
           limits.delete(address);
-          return ok({...config,session,role});
+          const displayName = {'p.narvaez':'Paula Narváez','c.leiva':'Camila Leiva','m.celis':'Mauricio Celis'}[username];
+          return ok({...config,session,role,displayName});
         } finally { hashing=false; }
       }
       const session=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
