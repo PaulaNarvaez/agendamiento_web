@@ -126,3 +126,28 @@ test('recepción solo gestiona citas y únicamente Paula administra cuentas',asy
   assert.equal((await call('c.leiva','users')).status,403);
   assert.equal((await call('p.narvaez','users')).status,200);
 });
+
+test('la sesión se recupera por cookie segura y se invalida al salir',async t=>{
+  const sid='c'.repeat(64);
+  let active=true,cookie;
+  const pg={accounts:{login:async()=>sid,valid:async(user,id)=>active && user==='m.celis' && id===sid,
+    logout:()=>{active=false}}};
+  const {admin}=setup(t,false,{pg});
+  async function call(action,user='m.celis'){
+    const req=Readable.from([JSON.stringify({action})]);
+    req.headers={'x-admin-user':user,'content-type':'application/json',cookie};
+    req.method='POST';
+    return admin.handle(req,{setHeader(_,value){cookie=value}});
+  }
+  assert.equal((await call('resume')).status,401);
+  const login=await call('login');
+  assert.equal(login.body.session,undefined);
+  assert.match(cookie,/HttpOnly; Secure; SameSite=Strict/);
+  const old=cookie;
+  assert.equal((await call('resume')).body.role,'recepcionista');
+  assert.equal((await call('resume','p.narvaez')).status,401);
+  await call('logout');
+  assert.match(cookie,/Max-Age=0/);
+  cookie=old;
+  assert.equal((await call('resume')).status,401);
+});

@@ -338,3 +338,8 @@ input:focus,textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 
   .member-access strong{max-width:calc(100% - 100px)}
   #teamNote{align-items:flex-start}
 }
+#travel{display:flex;align-items:center;gap:8px;margin:6px 0 14px}
+#travel button{border:1px solid var(--line);background:white;color:var(--rose);font:600 14px Arial;gap:7px;padding:10px 16px;min-height:42px}
+#travel button:disabled{opacity:.52;cursor:default}
+#travel button:enabled:hover{background:var(--lavender)}
+#travel svg{width:17px;height:17px}

@@ -53,7 +53,12 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
     const username=req.headers['x-admin-user'];
     if (action==='recoveryStatus') return ok({enabled:Boolean(pg?.accounts)});
     if (pg?.accounts) {
+      if(req.headers['sec-fetch-site']==='cross-site') return fail(403,'Solicitud no permitida.');
       const account=pg.accounts;
+      const cookieName='__Secure-agenda';
+      const cookie=req.headers.cookie?.match(/(?:^|;\s*)__Secure-agenda=([a-f0-9]{64})(?:;|$)/)?.[1];
+      const setSession=value=>res.setHeader('Set-Cookie',cookieName+'='+value+
+        '; Path=/api/admin; HttpOnly; Secure; SameSite=Strict'+(value?'':'; Max-Age=0'));
       const role=roleFor(username);
       if (action==='login' || action==='reset') {
         const now=Date.now();
@@ -72,13 +77,22 @@ export function createAdmin({db,pg,key,token,schedule,duration,google,calendar,a
           const session=await account.login(username,input.password);
           if(!session) return fail(401,'Usuario o contraseña incorrectos.');
           limits.delete(address);
-          return ok({...config,session,role,displayName:names[username]});
+          if(cookie) account.logout(cookie);
+          setSession(session);
+          return ok({...config,role,displayName:names[username]});
         } finally { hashing=false; }
       }
-      const session=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
-      if(action==='logout') { account.logout(session); return ok({}); }
+      const session=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1] || cookie;
+      if(action==='logout') {
+        if(await account.valid(username,session)) {
+          account.logout(session);
+          if(cookie===session) setSession('');
+        }
+        return ok({});
+      }
       if(!await account.valid(username,session)) return fail(401,'La sesión expiró. Vuelve a ingresar.');
       if (!role) return fail(403,'Acceso denegado.');
+      if (action==='resume') return ok({...config,role,displayName:names[username]});
       if (action==='users' || action==='setEnabled') {
         if (role!=='administrador') return fail(403,'Solo administración puede gestionar cuentas.');
         if (action==='setEnabled' && !await account.setEnabled(input.target,enabled)) return invalid();

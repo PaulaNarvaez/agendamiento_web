@@ -48,8 +48,8 @@ function historyView(show) {
   $('sessionView').setAttribute('aria-pressed',!show);
   $('pastView').setAttribute('aria-pressed',show);
 }
-$('sessionView').onclick=()=>historyView(false);
-$('pastView').onclick=()=>historyView(true);
+$('sessionView').onclick=()=>{historyView(false);remember()};
+$('pastView').onclick=()=>{historyView(true);remember()};
 $('booked').onclick=()=>tab(false);
 $('openSlots').onclick=$('closedSlots').onclick=()=>tab(true);
 let reception=false, readOnly, token, selected, version, today, dirty=false, timer, currentDate;
@@ -79,6 +79,7 @@ function tab(hours) {
   $('availability').hidden=!hours;
   $('appointments').setAttribute('aria-pressed',!hours);
   $('manage').setAttribute('aria-pressed',hours);
+  remember();
 }
 $('appointments').onclick=()=>tab(false);
 $('manage').onclick=()=>tab(true);
@@ -104,12 +105,21 @@ function week(date) {
     start.setUTCDate(start.getUTCDate()+1);
   }
 }
+const viewKey='agenda.view';
+function saveView(view){
+  try {
+    if(view) sessionStorage.setItem(viewKey,JSON.stringify(view));
+    else sessionStorage.removeItem(viewKey);
+  } catch { /* El panel también funciona con el almacenamiento bloqueado. */ }
+}
 function lock() {
+  saveView(null);
+  dirty=false;
   if(token) api('logout').catch(()=>{});
   token = '';
   $('manualBooking').reset();
   $('chart').reset();
-  $('desk').remove();
+  $('desk').hidden=true;
   location.replace('/admin');
 }
 function resetTimer() {
@@ -117,7 +127,7 @@ function resetTimer() {
   if (token) timer = setTimeout(lock,15*60000);
 }
 for (const event of ['keydown','pointerdown']) document.addEventListener(event,resetTimer);
-window.addEventListener('pageshow',e=>{if(e.persisted) lock()});
+window.addEventListener('pageshow',e=>{if(e.persisted) location.reload()});
 window.addEventListener('beforeunload',e=>{if(token && dirty) e.preventDefault()});
 const profile=$('profile');
 document.addEventListener('click',event=>{
@@ -152,8 +162,9 @@ async function api(action,fields={}) {
     // Las solicitudes encadenadas comparten el mismo indicador.
     loadingDelay ??= setTimeout(()=>{ $('loading').hidden=false; },250);
   }
-  const response=await fetch('/api/admin',{method:'POST',keepalive:action==='logout',headers:{...(token?{Authorization:'Bearer '+token}:{}),'X-Admin-User':$(action==='reset'?'account':'user').value.trim().toLowerCase(),'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
+  const response=await fetch('/api/admin',{method:'POST',keepalive:action==='logout',headers:{...(typeof token==='string' && token?{Authorization:'Bearer '+token}:{}),'X-Admin-User':$(action==='reset'?'account':'user').value.trim().toLowerCase(),'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
   const result=await response.json();
+  if(response.status===401 && token && action!=='logout') lock();
   if(!response.ok) throw new Error(result.error);
   return result;
 }
@@ -162,7 +173,7 @@ function run(task) {
     event.preventDefault();
     profile.inert=$('recovery').inert=$('desk').inert=$('login').inert=true;
     message('');
-    try { await task(); }
+    try { await task(); remember(); }
     catch(error){ await popup(error.message || 'No se pudo conectar.'); }
     finally {
       stopLoading();
@@ -234,7 +245,7 @@ function closeTeam(){
   profile.querySelector('summary').focus();
 }
 $('teamNote').prepend(icon('lock'));
-$('closeTeam').onclick=closeTeam;
+$('closeTeam').onclick=()=>{closeTeam();remember()};
 $('team').prepend(icon('user'));
 $('team').onclick=run(async()=>{
   if(!$('accounts').hidden) return closeTeam();
@@ -244,7 +255,10 @@ $('team').onclick=run(async()=>{
 $('login').onsubmit=run(async()=>{
   const password=$('token').value;
   const config=await api('login',{password});
-  token=config.session || password;
+  await enterPanel(config,password);
+});
+async function enterPanel(config,password,saved){
+  token=config.role ? true : password;
   $('token').value='';
   $('access').hidden=$('home').hidden=true;
   $('tabs').hidden=false;
@@ -266,15 +280,16 @@ $('login').onsubmit=run(async()=>{
     $('empty').textContent='Modo consulta. Las fichas y los cambios de horario se habilitarán al conectar el almacenamiento permanente.';
     $('duration').textContent=config.duration+' min por sesión · Solo lectura';
   }
-  await day(today);
-});
+  tab(Boolean(saved?.hours));
+  await day(saved?.date || today);
+}
 const bookingForm=$('manualBooking');
 function closeBooking() {
   bookingForm.reset();
   bookingForm.hidden=true;
   $('newBooking').hidden=false;
 }
-$('cancelBooking').onclick=closeBooking;
+$('cancelBooking').onclick=()=>{closeBooking();remember()};
 $('newBooking').onclick=async()=>{
   if($('bookingHour').options.length<2) {
     await popup('No hay horas libres. Elige otro día o habilita una hora en Disponibilidad.');
@@ -287,6 +302,7 @@ $('newBooking').onclick=async()=>{
   $('newBooking').hidden=true;
   bookingForm.hidden=false;
   $('bookingHour').focus();
+  remember();
 };
 bookingForm.onsubmit=run(async()=>{
   const date=currentDate, hour=$('bookingHour').value;
@@ -311,6 +327,7 @@ async function day(date) {
   $('chart').hidden=true;
   $('empty').hidden=false;
   $('record').hidden=!$('availability').hidden;
+  chartOpeners.clear();
   $('events').replaceChildren();
   $('hours').replaceChildren();
   $('add').hidden=true;
@@ -345,7 +362,7 @@ async function day(date) {
       $('events').append(button);
       continue;
     }
-    button.onclick=run(async()=>{
+    const openChart=async()=>{
       if(!(await discard())) return;
       const chart=await api('chart',{id:person.id,email:person.email});
       if(!bookingForm.hidden) closeBooking();
@@ -353,7 +370,9 @@ async function day(date) {
       for(const item of $('events').children) item.setAttribute('aria-pressed',item===button);
       render(chart);
       if(matchMedia('(max-width:800px)').matches) $('record').scrollIntoView({block:'start'});
-    });
+    };
+    chartOpeners.set(person.id,openChart);
+    button.onclick=run(openChart);
     $('events').append(button);
   }
   $('add').hidden=readOnly || date<today || Date.parse(date)>Date.parse(today)+89*86400000;
@@ -482,3 +501,70 @@ $('recovery').onsubmit=run(async()=>{
   showLogin();
   await popup('Contraseña actualizada. Ingresa con tu nueva contraseña.');
 });
+
+// Only the date and main tab survive reload. Patient views stay in memory.
+const chartOpeners=new Map();
+const trail=[];
+let position=-1, navigating=false;
+function remember(){
+  if(!token || !currentDate || navigating) return;
+  const hours=!$('availability').hidden;
+  const view={date:currentDate,hours,team:!$('accounts').hidden,
+    booking:!bookingForm.hidden,chart:$('chart').hidden?null:selected?.id,
+    past:!$('chart').hidden && !$('history').hidden};
+  if(token===true) saveView({user:$('handle').textContent.slice(1),date:currentDate,hours});
+  if(JSON.stringify(view)!==JSON.stringify(trail[position])){
+    trail.splice(position+1);
+    trail.push(view);
+    if(trail.length>60) trail.shift();
+    position=trail.length-1;
+  }
+  $('goBack').disabled=position<=0;
+  $('goForward').disabled=position>=trail.length-1;
+}
+async function travel(step){
+  const target=trail[position+step];
+  if(!target) return;
+  navigating=true;
+  try {
+    const same=target.date===currentDate;
+    const chartId=$('chart').hidden?null:selected?.id;
+    if(!same || target.chart!==chartId || target.booking!==!bookingForm.hidden){
+      if(!await discard()) return;
+      dirty=false;
+      await day(target.date);
+      if(target.chart && chartOpeners.has(target.chart)) await chartOpeners.get(target.chart)();
+      if(target.booking && $('bookingHour').options.length>1) await $('newBooking').onclick();
+    }
+    if(!$('chart').hidden) historyView(target.past);
+    tab(target.hours);
+    if(target.team && $('accounts').hidden) showAccounts((await api('users')).users);
+    if(!target.team && !$('accounts').hidden) closeTeam();
+    position+=step;
+    // A cancelled appointment may no longer exist.
+    if(target.chart && $('chart').hidden){target.chart=null;target.past=false;}
+    if(target.booking && bookingForm.hidden) target.booking=false;
+  } finally { navigating=false; }
+}
+$('goBack').prepend(icon('left'));
+$('goForward').append(icon('right'));
+$('goBack').onclick=run(()=>travel(-1));
+$('goForward').onclick=run(()=>travel(1));
+
+async function restorePanel(){
+  let saved;
+  try { saved=JSON.parse(sessionStorage.getItem(viewKey)); } catch { return; }
+  if(!saved?.user || !/^\d{4}-\d\d-\d\d$/.test(saved.date)) return;
+  $('user').value=saved.user;
+  $('access').hidden=true;
+  let config;
+  try {
+    config=await api('resume');
+  } catch {
+    saveView(null);
+    $('access').hidden=false;
+    return;
+  }
+  await run(()=>enterPanel(config,null,saved))(new Event('resume'));
+}
+restorePanel();
